@@ -10,3 +10,6 @@
 
 /* Editorial pages share the same layout and system fonts as the product pages. */
 .breadcrumbs{font-size:13px;margin-bottom:28px;color:var(--muted)}.breadcrumbs a{text-decoration:underline;text-underline-offset:3px}.guide-content{padding-bottom:70px}.guide-content h2{margin-top:36px}.guide-content p,.guide-content li{line-height:1.85}.table-scroll{overflow-x:auto;margin:24px 0}.guide-table{width:100%;min-width:460px;border-collapse:collapse;text-align:left;font-size:14px}.guide-table caption{text-align:left;color:var(--muted);font-size:13px;margin-bottom:12px}.guide-table th,.guide-table td{padding:14px 12px;border:1px solid var(--line);vertical-align:top}.guide-table thead{background:var(--soft)}.hero h1{font-size:clamp(46px,5.9vw,82px);letter-spacing:-3.5px}.page-hero h1{overflow-wrap:break-word}@media(max-width:700px){.nav{gap:14px;flex-wrap:wrap}.nav-links{gap:14px;flex-wrap:wrap}.hero h1{font-size:clamp(44px,9vw,66px);letter-spacing:-2px}}
+
+/* Screenshots of the released desktop application. */
+.product-shot{margin:32px 0}.product-shot img{display:block;width:100%;height:auto;border:1px solid var(--line);border-radius:12px}.product-shot figcaption{font-size:12px;color:var(--muted);margin-top:12px}

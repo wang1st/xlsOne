@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Excel 数据透视表合并多个工作表：多重合并计算详解</title>
+    <meta name="description" content="Excel 数据透视表合并多个工作表教程：使用“多重合并计算数据区域”按位置汇总多个工作表，并说明其限制（布局要求、无来源追溯）与更合适的替代方案。">
+    <link rel="canonical" href="https://z-pulse.cn/guides/merge-sheets-with-pivot-table/">
+    <meta property="og:title" content="Excel 数据透视表合并多个工作表：多重合并计算详解">
+    <meta property="og:description" content="用“多重合并计算数据区域”把多个工作表汇总进一张透视表，并了解它的限制与替代方案。">
+    <meta property="og:url" content="https://z-pulse.cn/guides/merge-sheets-with-pivot-table/">
+    <meta property="og:type" content="article">
+    <meta property="og:image" content="https://z-pulse.cn/images/Screenshot_1.png">
+    <link rel="stylesheet" href="/css/style.css?v=1.1.0">
+    <link rel="icon" href="/images/xlsone-logo.png?v=1.1.0" type="image/png">
+    <script type="application/ld+json">
+    {
+      "@context":"https://schema.org",
+      "@graph":[
+        {"@type":"Article","headline":"Excel 数据透视表合并多个工作表：多重合并计算详解","datePublished":"2026-08-05","dateModified":"2026-08-05","author":{"@type":"Organization","name":"ZENITH PULSE"},"publisher":{"@type":"Organization","name":"ZENITH PULSE"},"mainEntityOfPage":"https://z-pulse.cn/guides/merge-sheets-with-pivot-table/","image":"https://z-pulse.cn/images/Screenshot_1.png"},
+        {"@type":"BreadcrumbList","itemListElement":[
+          {"@type":"ListItem","position":1,"name":"首页","item":"https://z-pulse.cn/"},
+          {"@type":"ListItem","position":2,"name":"教程","item":"https://z-pulse.cn/guides/merge-sheets-with-pivot-table/"}
+        ]}
+      ]
+    }
+    </script>
+    <script data-goatcounter="https://z-pulse.cn/analytics/count" async src="/analytics/count.js"></script>
+</head>
+<body>
+<nav class="nav">
+    <div class="container">
+        <a href="/" class="nav-brand"><img src="/images/xlsone-logo.png?v=1.1.0" alt="" width="28" height="28">xlsOne</a>
+        <div class="nav-links"><a href="/excel-summary/">Excel 汇总</a><a href="/guides/merge-multiple-excel-files/">教程</a><a href="/xlsone/download.html" data-goatcounter-click="guide_nav_download">下载</a></div>
+    </div>
+</nav>
+<main class="article-page">
+    <div class="container article-shell">
+        <nav class="breadcrumbs" aria-label="面包屑"><a href="/">首页</a><span>教程</span><span>透视表合并多工作表</span></nav>
+        <header class="article-hero">
+            <p class="eyebrow">Excel 教程</p>
+            <h1>Excel 数据透视表合并多个工作表：先统一布局，再做多重合并计算</h1>
+            <p class="summary">想要把几个结构相同的工作表合到一张透视表里分析，Excel 自带“多重合并计算数据区域”功能。它适合“按相同位置求和”的任务，但对布局有严格要求，也不能追溯到来源单元格。</p>
+            <div class="article-meta"><span>更新：2026-08-05</span><span>阅读约 6 分钟</span><span>适用：Excel 2016 / 2019 / Microsoft 365</span></div>
+        </header>
+
+        <article class="article-body">
+            <h2>这个功能解决什么问题</h2>
+            <p>当多个工作表（或工作簿）的行列结构完全一致、希望按相同位置把数值汇总成一张透视表时，可以使用 Excel 的“多重合并计算数据区域”。它会把每个源区域当作一个数据块，按行列位置生成合计，并自动加入“行”“列”“值”三个字段。</p>
+            <p>它解决的是“按位置汇总”，不是“把明细行上下拼接”。如果你是想把多张销售明细表追加成一张大表再做透视，应该用 Power Query 或 WPS 的“合并表格”，而不是本功能。</p>
+
+            <h2>操作步骤</h2>
+            <ol>
+                <li>先确认所有源工作表布局一致：同一行放同样的项目，同一列放同样的指标，表头位置相同。</li>
+                <li>在目标工作簿中，按快捷键 <code>Alt + D + P</code>（或“Alt 键松开后依次按 D、P”）打开数据透视表向导。</li>
+                <li>选择“多重合并计算数据区域”，点击“下一步”。</li>
+                <li>在向导页选择“创建单页字段”，然后逐个把每个源区域加入引用列表（每个区域需要是连续矩形，且不含合并单元格）。</li>
+                <li>点击“完成”，Excel 会生成一张透视表：行、列是源数据的行列标签，值是自动求和的结果。</li>
+            </ol>
+            <p>如果源数据变化了，需要重新进入向导调整区域引用，透视表不会像 Power Query 那样自动刷新整条流程。</p>
+
+            <div class="callout"><strong>常见失败原因</strong>源区域带合并单元格、每个表头不完全一致、区域之间有空行空列、或误选了“创建多页字段”而没有对应页字段，都会导致结果错位或出现“页1”“页2”字段而无法正确对应。</div>
+
+            <h2>这个功能的三条限制</h2>
+            <ul class="check-list">
+                <li><strong>布局必须严格一致。</strong>不同模板、不同表头顺序、不同行列数的文件无法直接合并。</li>
+                <li><strong>无法追溯来源。</strong>透视表只保留汇总后的数值，无法查看某个结果单元格对应哪张源表的哪个原始值。</li>
+                <li><strong>维护成本高。</strong>新增文件、修改区域后要手动重做向导；文件数量多时引用列表会很长。</li>
+            </ul>
+
+            <h2>什么时候该换一种方式</h2>
+            <div class="comparison-wrap">
+                <table class="comparison-table">
+                    <thead><tr><th>任务</th><th>推荐方式</th><th>原因</th></tr></thead>
+                    <tbody>
+                        <tr><td>多张明细表要追加成一张大表再透视</td><td>Power Query（从文件夹合并）</td><td>流程可保存、可刷新，字段名会自动匹配。</td></tr>
+                        <tr><td>按相同位置把几个工作表汇总成普通表格</td><td>表表归一</td><td>保留原布局、自动聚合，还能逐格查看来源。</td></tr>
+                        <tr><td>一次性、少量、布局一致</td><td>多重合并计算数据区域</td><td>Excel 内置，不需要额外工具。</td></tr>
+                        <tr><td>结果是透视表、后续要做行/列切片分析</td><td>多重合并计算数据区域或 Power Query</td><td>透视表本身适合做交叉分析。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <section class="inline-cta">
+                <h2>只是想把同模板报表汇总成一张普通表？</h2>
+                <p>表表归一支持一次拖入多份同格式 Excel，按位置合计并保留原始布局，点击结果还能追溯每个源文件的值。</p>
+                <a class="btn btn-primary" href="/xlsone/download.html" data-goatcounter-click="pivot_bottom_download">免费下载试用</a>
+            </section>
+
+            <section class="related-section">
+                <h2>相关内容</h2>
+                <div class="resource-grid">
+                    <a class="resource-card" href="/guides/merge-multiple-excel-files/"><strong>多个 Excel 表格怎么合并汇总</strong><span>复制粘贴、合并计算、Power Query 与专用工具的方法对比。</span></a>
+                    <a class="resource-card" href="/compare/excel-consolidate-vs-power-query/"><strong>合并计算、Power Query、VBA 怎么选</strong><span>按数据结构、学习成本和复用需求做选择。</span></a>
+                    <a class="resource-card" href="/resources/monthly-report-sample/"><strong>下载连锁门店月报样例</strong><span>用 4 家门店文件和 36 个预期数值动手测试。</span></a>
+                </div>
+            </section>
+        </article>
+    </div>
+</main>
+<footer class="footer"><div class="container"><a href="/support/">获取授权</a><a href="/privacy/">隐私政策</a><p class="icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">浙ICP备20024036号-3</a></p><p class="copyright">&copy; 2026 ZENITH PULSE</p></div></footer>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 调整汇总规则、算术平均与方案复用指南 | 表表归一</title>
+    <meta name="description" content="了解表表归一 1.2.0 的本表 AI 调整、求和与算术平均、待确认定位、撤销、方案复用和来源结构检查。">
+    <link rel="canonical" href="https://z-pulse.cn/guides/ai-summary-rules/">
+    <meta property="og:title" content="AI 调整汇总规则、算术平均与方案复用指南 | 表表归一">
+    <meta property="og:description" content="了解表表归一 1.2.0 的本表 AI 调整、求和与算术平均、待确认定位、撤销、方案复用和来源结构检查。">
+    <meta property="og:url" content="https://z-pulse.cn/guides/ai-summary-rules/">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="https://z-pulse.cn/images/Screenshot_2.png">
+    <link rel="stylesheet" href="/css/style.css?v=1.1.0">
+    <link rel="icon" href="/images/xlsone-logo.png?v=1.1.0" type="image/png">
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebPage","@id":"https://z-pulse.cn/guides/ai-summary-rules/#webpage","url":"https://z-pulse.cn/guides/ai-summary-rules/","name":"AI 调整汇总规则、算术平均与方案复用指南 | 表表归一","isPartOf":{"@id":"https://z-pulse.cn/#website"},"inLanguage":"zh-CN"},{"@type":"Article","headline":"AI 调整汇总规则、算术平均与方案复用指南 | 表表归一","datePublished":"2026-12-07","dateModified":"2026-12-07","inLanguage":"zh-CN","mainEntityOfPage":"https://z-pulse.cn/guides/ai-summary-rules/","author":{"@type":"Organization","name":"xlsOne","url":"https://z-pulse.cn/"}}]}</script>
+    <script data-goatcounter="https://z-pulse.cn/analytics/count" async src="/analytics/count.js"></script>
+</head>
+<body>
+<nav class="nav">
+    <div class="container">
+        <a href="/" class="nav-brand"><img src="/images/xlsone-logo.png?v=1.1.0" alt="" width="28" height="28">xlsOne</a>
+        <div class="nav-links">
+            <a href="/excel-summary/">Excel 汇总</a>
+            <a href="/guides/merge-multiple-excel-files/">教程</a>
+            <a href="/xlsone/download.html" data-goatcounter-click="landing_nav_download">下载</a>
+        </div>
+    </div>
+</nav>
+<main><div class="container article-shell"><nav class="breadcrumbs" aria-label="面包屑"><a href="/">首页</a><span>1.2.0 汇总规则指南</span></nav><header class="article-hero"><p class="eyebrow">1.2.0 · 新功能使用指南</p><h1>AI 调整汇总规则，结果由你核对</h1><p class="summary">按当前工作表分别确定求和、算术平均和标签处理；定位待确认字段，撤销最近一次 AI 修改，并保存同模板可复用的方案。</p><div class="actions"><a class="btn btn-primary" href="/xlsone/download.html">下载 1.2.0</a></div></header><article class="article-body">
+<h2>先从本地汇总结果开始</h2><p>导入同一模板生成的 Excel 文件后，程序先使用本地规则生成结果。保存 AI 设置、导入和刷新都不会自动发起模型判断；需要时再对当前表点击「调整规则」。不同布局的表格仍应先整理模板，AI 辅助不会自动映射任意异构表。</p>
+<figure class="article-figure"><img src="/images/xlsone-1.2-rules.png" alt="1.2.0 本表汇总规则卡片及来源明细实际截图，使用虚构样例" width="1280" height="696" loading="lazy" decoding="async"><figcaption>标题旁标注 AI；「调整规则」「撤销修改」并排，作用于本表最近一次 AI 调整。</figcaption></figure>
+<h2>1. 配置你选择的模型服务</h2><p>从「修正规则」菜单进入 AI 服务配置，填写兼容服务或本地模型的地址、模型名称及所需密钥。检查发送范围并明确允许后，再返回当前工作表。安装包不附带模型账号或 API 密钥；第三方服务可能按其规则对调用收费。</p>
+<h2>2. 调整当前表的处理规则</h2><p>点击右侧「本表汇总规则」中的「调整规则」。模型判断直接应用到当前表，判断过程中可以取消。计算仍由本地程序执行，并接受本批来源的格式、单位和结构检查。</p><ul><li><strong>求和：</strong>用于口径一致、可以相加的金额或数量。</li><li><strong>算术平均：</strong>把有效数值相加后除以有效数量，空白不计入分母。例如明确要求算术平均的评分 80、90 得到 85。</li><li><strong>标签：</strong>名称、编号及说明按文本信息处理。</li></ul><p>比例、单价或加权指标应按业务口径判断，不能把算术平均当成加权计算。</p>
+<h2>3. 核对待确认字段，必要时撤销</h2><p>完成后卡片显示修改数量和待确认数量。有待确认项时，用「下一处待确认」在当前表内循环定位，查看来源后手动选择求和、平均或标签。仍有待确认单元格时，应先完成核对再导出。</p><p>「撤销修改」撤销本表最近一次生效的 AI 修改，无可撤销记录时置灰；之后的人工调整会保留。若再次判断没有改变规则，前一次的撤销记录仍然保留。</p>
+<h2>4. 保存汇总方案，供下次同模板使用</h2><p>确认本批规则后，可保存当前汇总方案。下次导入同结构模板时，程序在本机复用方案并重新检查当前来源，无需为同一套已确认规则重复调用模型。</p>
+<h2>结构不一致的来源如何处理</h2><p>检查按工作表进行，一致的来源可参与该表汇总；不一致或未汇总的工作表显示原因。导出文件保留相关说明并附异常报告，不能把未汇总的来源原值当作总计。</p>
+<h2>发送给模型的是什么</h2><p>发送范围是模板结构、字段位置及识别出的公开术语摘要，不包含原始来源值、工作簿文件或来源文件名。仅在你确认范围并主动发起时发送到自选服务；使用本地规则无需模型服务。详细范围见<a href="/privacy/">隐私说明</a>。</p>
+<h2>界面语言</h2><p>支持简体中文、繁体中文、日文和英文。界面语言影响按钮和说明的显示，报表的业务口径仍需按来源内容核对。</p><section class="inline-cta"><h2>用自己的模板核对一次</h2><p>先确认对应字段的业务含义，再查看来源并导出。</p><a class="btn btn-primary" href="/xlsone/download.html">下载最新版</a></section></article></div></main>
+<footer class="footer">
+    <div class="container">
+        <a href="/support/">获取授权</a><a href="/privacy/">隐私政策</a>
+        <p class="icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">浙ICP备20024036号-3</a></p>
+        <p class="copyright">&copy; 2026 ZENITH PULSE</p>
+    </div>
+</footer>
+</body>
+</html>

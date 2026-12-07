@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>https://z-pulse.cn/</loc>
-    <lastmod>2026-07-23</lastmod>
+    <lastmod>2026-12-07</lastmod>
   </url>
   <url>
     <loc>https://z-pulse.cn/xlsone/download.html</loc>
@@ -18,26 +18,35 @@
   </url>
   <url>
     <loc>https://z-pulse.cn/excel-summary/</loc>
-    <lastmod>2026-07-23</lastmod>
+    <lastmod>2026-12-07</lastmod>
   </url>
   <url>
     <loc>https://z-pulse.cn/guides/merge-multiple-excel-files/</loc>
-    <lastmod>2026-07-23</lastmod>
+    <lastmod>2026-12-07</lastmod>
+  </url>
+  <url>
+    <loc>https://z-pulse.cn/guides/merge-sheets-with-pivot-table/</loc>
+    <lastmod>2026-08-05</lastmod>
+  </url>
+  <url>
+    <loc>https://z-pulse.cn/guides/wps-merge-excel-tables/</loc>
+    <lastmod>2026-08-05</lastmod>
   </url>
   <url>
     <loc>https://z-pulse.cn/compare/excel-consolidate-vs-power-query/</loc>
-    <lastmod>2026-07-23</lastmod>
+    <lastmod>2026-08-05</lastmod>
   </url>
   <url>
     <loc>https://z-pulse.cn/cases/monthly-report-consolidation/</loc>
-    <lastmod>2026-07-23</lastmod>
+    <lastmod>2026-08-05</lastmod>
   </url>
   <url>
     <loc>https://z-pulse.cn/videos/excel-batch-summary-demo/</loc>
-    <lastmod>2026-07-23</lastmod>
+    <lastmod>2026-08-05</lastmod>
   </url>
   <url>
     <loc>https://z-pulse.cn/resources/monthly-report-sample/</loc>
-    <lastmod>2026-07-23</lastmod>
+    <lastmod>2026-08-05</lastmod>
   </url>
+  <url><loc>https://z-pulse.cn/guides/ai-summary-rules/</loc><lastmod>2026-12-07</lastmod></url>
 </urlset>

@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WPS 表格合并多个表格：合并表格、合并计算与工具怎么选</title>
+    <meta name="description" content="WPS 表格合并多个表格教程：区分“合并表格”（按行追加明细）与“合并计算”（按位置求和），并说明多份同模板报表汇总时如何保留布局、追溯来源。">
+    <link rel="canonical" href="https://z-pulse.cn/guides/wps-merge-excel-tables/">
+    <meta property="og:title" content="WPS 表格合并多个表格：合并表格、合并计算与工具怎么选">
+    <meta property="og:description" content="WPS 表格把多张表合到一起，先分清是按行追加还是按位置求和，再选“合并表格”“合并计算”或专用工具。">
+    <meta property="og:url" content="https://z-pulse.cn/guides/wps-merge-excel-tables/">
+    <meta property="og:type" content="article">
+    <meta property="og:image" content="https://z-pulse.cn/images/Screenshot_2.png">
+    <link rel="stylesheet" href="/css/style.css?v=1.1.0">
+    <link rel="icon" href="/images/xlsone-logo.png?v=1.1.0" type="image/png">
+    <script type="application/ld+json">
+    {
+      "@context":"https://schema.org",
+      "@graph":[
+        {"@type":"Article","headline":"WPS 表格合并多个表格：合并表格、合并计算与工具怎么选","datePublished":"2026-08-05","dateModified":"2026-08-05","author":{"@type":"Organization","name":"ZENITH PULSE"},"publisher":{"@type":"Organization","name":"ZENITH PULSE"},"mainEntityOfPage":"https://z-pulse.cn/guides/wps-merge-excel-tables/","image":"https://z-pulse.cn/images/Screenshot_2.png"},
+        {"@type":"BreadcrumbList","itemListElement":[
+          {"@type":"ListItem","position":1,"name":"首页","item":"https://z-pulse.cn/"},
+          {"@type":"ListItem","position":2,"name":"教程","item":"https://z-pulse.cn/guides/wps-merge-excel-tables/"}
+        ]}
+      ]
+    }
+    </script>
+    <script data-goatcounter="https://z-pulse.cn/analytics/count" async src="/analytics/count.js"></script>
+</head>
+<body>
+<nav class="nav">
+    <div class="container">
+        <a href="/" class="nav-brand"><img src="/images/xlsone-logo.png?v=1.1.0" alt="" width="28" height="28">xlsOne</a>
+        <div class="nav-links"><a href="/excel-summary/">Excel 汇总</a><a href="/guides/merge-multiple-excel-files/">教程</a><a href="/xlsone/download.html" data-goatcounter-click="guide_nav_download">下载</a></div>
+    </div>
+</nav>
+<main class="article-page">
+    <div class="container article-shell">
+        <nav class="breadcrumbs" aria-label="面包屑"><a href="/">首页</a><span>教程</span><span>WPS 合并多个表格</span></nav>
+        <header class="article-hero">
+            <p class="eyebrow">WPS 教程</p>
+            <h1>WPS 表格合并多个表格：三种方式各适合什么任务</h1>
+            <p class="summary">在 WPS 里把多张表合到一起，先要分清是“把明细行上下追加”还是“把相同位置求和”。前者用“合并表格”，后者用“合并计算”；需要保留报表布局并追溯来源时，再考虑专用工具。</p>
+            <div class="article-meta"><span>更新：2026-08-05</span><span>阅读约 6 分钟</span><span>适用：WPS 表格（Windows / Linux / macOS）</span></div>
+        </header>
+
+        <article class="article-body">
+            <h2>先分清任务：追加明细，还是按位置汇总</h2>
+            <p>“把多个表格合并”在 WPS 里对应两种完全不同的任务：</p>
+            <ul class="check-list">
+                <li><strong>追加明细：</strong>各表是同一批指标的明细行（例如 1 月、2 月、3 月的销售记录），需要按列对齐后上下拼接。</li>
+                <li><strong>按位置汇总：</strong>各表是同一模板的报表（例如各分公司的月报），行是“办公经费”“设备维护”，列是“预算”“实际”，需要把相同位置的金额、数量逐项合计。</li>
+            </ul>
+            <p>方法选错，结果要么行列错位，要么把说明文字和数值混在一起，核对起来非常痛苦。</p>
+
+            <h2>方式一：WPS“合并表格”</h2>
+            <p><strong>适合：</strong>多张明细表要按行追加，各表列名一致。</p>
+            <ol>
+                <li>打开 WPS 表格，在“数据”选项卡中找到“合并表格”。</li>
+                <li>选择“合并成一个工作表”，把需要合并的表或文件加入列表。</li>
+                <li>确认“表头行数”（通常为 1），开始合并。</li>
+                <li>检查合并结果：表头只保留一份、行数等于各表之和、没有多余空行。</li>
+            </ol>
+            <p>“合并表格”适合明细拼接；它不擅长按位置求和的同模板报表，也不会记录每个数值来自哪张源表。</p>
+
+            <h2>方式二：WPS“合并计算”</h2>
+            <p><strong>适合：</strong>同布局报表，需要求和、平均、计数等汇总，且文件数量不多。</p>
+            <ol>
+                <li>在目标工作簿中选中结果区域左上角单元格。</li>
+                <li>打开“数据 → 合并计算”。</li>
+                <li>选择“求和”等函数，把每个源区域加入引用列表。</li>
+                <li>按需勾选“首行”“最左列”标签，生成结果。</li>
+            </ol>
+            <p>这是 WPS 内置能力，适合一次性按位置汇总。源文件很多、需要逐项核对来源或重复执行时，手动维护引用列表会比较繁琐。</p>
+
+            <div class="callout"><strong>注意</strong>WPS 生成的 .xlsx / .xls 文件与 Excel 兼容，下面提到的工具同样适用。合并前建议先另存副本，避免在唯一原件上操作。</div>
+
+            <h2>方式三：表表归一（xlsOne）</h2>
+            <p><strong>适合：</strong>多份同格式报表，需要按位置合计、保留原布局、追溯来源，且文件数量多、需要重复处理。</p>
+            <ol>
+                <li>一次拖入所有 .xlsx 或 .xls 文件（包括 WPS 保存的报表）。</li>
+                <li>确认软件识别的数值和文本类型，必要时批量修正。</li>
+                <li>点击任意结果单元格，核对各源文件在同一位置的原始值。</li>
+                <li>导出标准 .xlsx 汇总表，可在 WPS 或 Excel 中继续编辑。</li>
+            </ol>
+            <p>它离线运行、数据不上传，适合财务、统计等对数据边界敏感的报表汇总场景。</p>
+
+            <h2>一张表快速选择</h2>
+            <div class="comparison-wrap">
+                <table class="comparison-table">
+                    <thead><tr><th>任务</th><th>优先方式</th><th>原因</th></tr></thead>
+                    <tbody>
+                        <tr><td>多张明细表按行追加</td><td>WPS 合并表格</td><td>内置功能，列名一致即可。</td></tr>
+                        <tr><td>少量同布局表按位置求和</td><td>WPS 合并计算</td><td>内置功能，一次完成。</td></tr>
+                        <tr><td>多份同模板报表，需追溯来源</td><td>表表归一</td><td>保留布局、自动聚合、来源可查。</td></tr>
+                        <tr><td>每月重复汇总、数据量变化</td><td>表表归一或 Excel Power Query</td><td>可重复执行，避免每次手搭引用。</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <section class="inline-cta">
+                <h2>WPS 报表也是多份同模板要汇总？</h2>
+                <p>表表归一离线批量处理 WPS / Excel 保存的 .xlsx、.xls 文件，汇总结果可追溯来源。</p>
+                <a class="btn btn-primary" href="/xlsone/download.html" data-goatcounter-click="wps_bottom_download">免费下载试用</a>
+            </section>
+
+            <section class="related-section">
+                <h2>相关内容</h2>
+                <div class="resource-grid">
+                    <a class="resource-card" href="/guides/merge-multiple-excel-files/"><strong>多个 Excel 表格怎么合并汇总</strong><span>复制粘贴、合并计算、Power Query 与专用工具的方法对比。</span></a>
+                    <a class="resource-card" href="/guides/merge-sheets-with-pivot-table/"><strong>数据透视表合并多个工作表</strong><span>多重合并计算数据区域的步骤与限制。</span></a>
+                    <a class="resource-card" href="/resources/monthly-report-sample/"><strong>下载连锁门店月报样例</strong><span>用 4 家门店文件和 36 个预期数值动手测试。</span></a>
+                </div>
+            </section>
+        </article>
+    </div>
+</main>
+<footer class="footer"><div class="container"><a href="/support/">获取授权</a><a href="/privacy/">隐私政策</a><p class="icp"><a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener">浙ICP备20024036号-3</a></p><p class="copyright">&copy; 2026 ZENITH PULSE</p></div></footer>
+</body>
+</html>
