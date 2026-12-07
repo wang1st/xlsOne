@@ -44,12 +44,7 @@ typedef struct text_buffer {
     size_t capacity;
 } text_buffer;
 
-typedef struct merge_range {
-    size_t first_row;
-    size_t first_column;
-    size_t last_row;
-    size_t last_column;
-} merge_range;
+typedef xls_cell_range merge_range;
 
 static const char *local_name(const char *name)
 {
@@ -641,6 +636,7 @@ typedef struct worksheet_context {
     int in_cell;
     int in_value;
     int in_inline_text;
+    int has_formula;
     text_buffer raw_value;
     text_buffer inline_text;
     xls_error *error;
@@ -739,6 +735,8 @@ static int worksheet_commit_cell(worksheet_context *context)
         context->failed = 1;
         return 0;
     }
+    if (context->has_formula) cell->flags |= XLS_CELL_HAS_FORMULA;
+    if (strcmp(context->current_type, "e") == 0) cell->flags |= XLS_CELL_IS_ERROR;
     free(owned_display);
     return 1;
 }
@@ -773,6 +771,7 @@ static void XMLCALL worksheet_start(
         text_clear(&context->raw_value);
         text_clear(&context->inline_text);
         context->in_cell = 1;
+        context->has_formula = 0;
     } else if (strcmp(name, "mergeCell") == 0) {
         const char *reference = attribute_value(attributes, "ref");
         merge_range range;
@@ -789,6 +788,8 @@ static void XMLCALL worksheet_start(
             context->ranges = replacement;
             context->ranges[context->range_count++] = range;
         }
+    } else if (context->in_cell && strcmp(name, "f") == 0) {
+        context->has_formula = 1;
     } else if (context->in_cell && strcmp(name, "v") == 0) {
         context->in_value = 1;
     } else if (context->in_cell && strcmp(name, "t") == 0) {
@@ -1039,11 +1040,13 @@ static int parse_xlsx(
             text_free(&worksheet.raw_value);
             text_free(&worksheet.inline_text);
             free(worksheet.ranges);
+            xls_sheet_free(worksheet.sheet);
             goto cleanup;
         }
         text_free(&worksheet.raw_value);
         text_free(&worksheet.inline_text);
-        free(worksheet.ranges);
+        worksheet.sheet->merged_ranges = worksheet.ranges;
+        worksheet.sheet->merged_range_count = worksheet.range_count;
         ++result->sheet_count;
     }
     success = 1;

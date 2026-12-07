@@ -1,4 +1,6 @@
 #include "internal.h"
+#include "field_rules.h"
+#include "rules.h"
 
 #include <ctype.h>
 #include <math.h>
@@ -27,99 +29,6 @@ typedef struct neighbor_context {
     double label_tendency;
     double column_metric_tendency;
 } neighbor_context;
-
-static const char *const amount_patterns[] = {
-    "合计", "总计", "小计", "金额", "总额", "数额", "额度",
-    "数量", "单价", "总价", "价格", "数值", "预算", "收入",
-    "支出", "成本", "费用", "利润", "净额", "余额", "税额",
-    "税金", "补贴", "补助", "拨款", "执行", "决算", "人数",
-    "人口", "户数", "家数", "人员", "编制", "职工", "本期",
-    "本年", "上期", "上年", "万元", "元",
-    "合計", "總計", "小計", "金額", "總額", "數額", "額度",
-    "數量", "單價", "總價", "價格", "數值", "預算", "費用",
-    "利潤", "淨額", "餘額", "稅額", "稅金", "補貼", "補助",
-    "撥款", "執行", "人數", "戶數", "家數", "人員", "編制",
-    "職工",
-    "総計", "総額", "金額", "数量", "個数", "単価", "価格", "値",
-    "予算", "収入", "支出", "費用", "コスト", "原価", "利益",
-    "税金", "消費税", "決算", "執行額", "人数", "人口", "世帯数",
-    "件数", "人員", "職員数", "残高", "売上", "売上高", "仕入高",
-    "発注点", "円",
-    "sum", "total", "subtotal", "grand total", "total amount",
-    "amount", "quantity", "qty", "price", "unit price",
-    "total price", "value", "net", "gross", "balance", "budget",
-    "revenue", "income", "expense", "cost", "fee", "profit",
-    "tax", "fund", "population", "headcount", "staff", "execution",
-    "progress", "allowance", "appropriation", "subsidy"
-};
-static const char *const weak_amount_patterns[] = {
-    "数", "额", "值", "量", "价", "个数", "个",
-    "數", "額", "價", "個數", "個",
-    "数", "額", "値", "量", "率", "個",
-    "count", "val", "qty", "amt", "rate", "num",
-    "staff count", "active staff", "vacancies", "surplus", "retired"
-};
-static const char *const code_patterns[] = {
-    "代码", "编码", "编号", "序号", "号码", "证号", "区划",
-    "行政区划", "邮编", "邮政编码", "身份证", "电话", "传真",
-    "统一代码", "社会信用代码", "学号", "工号", "账号", "户号",
-    "卡号", "单号", "订单号", "票号", "发票号", "批号", "书号",
-    "卷号", "册号", "期号", "版号", "件号", "条码", "流水号",
-    "档案编号", "档案号", "准考证号", "资格证号", "许可证号",
-    "机号", "箱号", "包号", "袋号", "法人代码", "单位代码",
-    "科目号",
-    "代碼", "編碼", "編號", "序號", "號碼", "證號", "區劃",
-    "行政區劃", "郵編", "郵遞區號", "身份證", "電話", "傳真",
-    "統一編號", "學號", "工號", "帳號", "戶號", "卡號", "單號",
-    "訂單號", "票號", "發票號", "批號", "書號", "卷號", "冊號",
-    "期號", "版號", "件號", "條碼", "流水號", "檔案編號",
-    "檔案號", "准考證號", "資格證號", "許可證號", "機號", "箱號", "包號",
-    "袋號", "法人代碼", "單位代碼",
-    "コード", "番号", "整理番号", "管理番号", "ID", "郵便番号",
-    "電話番号", "TEL", "FAX", "口座番号", "請求書番号", "注文番号", "伝票番号",
-    "学籍番号", "社員番号", "顧客番号", "期間", "日付", "年月日",
-    "時間", "バーコード", "シリアル番号", "参照番号",
-    "code", "id", "identifier", "number", "no.", "no ", "no",
-    "index", "serial", "ref", "ref.", "reference", "zip",
-    "postal code", "postcode", "zipcode", "phone", "tel", "fax",
-    "telephone", "account", "account no", "invoice no", "order no", "period",
-    "date", "time", "year", "month"
-};
-static const char *const label_patterns[] = {
-    "名称", "名字", "姓名", "描述", "说明", "备注", "标题", "内容",
-    "详情", "类型", "性质", "状态", "单位", "来源", "部门", "类别",
-    "事项", "经费",
-    "名稱", "名字", "描述", "說明", "備註", "標題", "内容", "詳情",
-    "類型", "性質", "狀態", "單位", "來源", "部門", "類別", "事項",
-    "經費", "執行單位",
-    "名称", "名前", "タイトル", "説明", "摘要", "内容", "詳細",
-    "備考", "注記", "コメント", "種類", "区分", "分類", "カテゴリ",
-    "状態", "ステータス", "部署", "所属", "担当", "取引先", "商品名",
-    "費目", "支払先", "承認状況", "仕入先", "状況", "税区分",
-    "name", "label", "desc", "description", "title", "remark",
-    "note", "notes", "type", "kind", "category", "classification",
-    "status", "content", "detail", "details", "comment", "department",
-    "unit", "source", "funding type", "unit type", "implementing unit"
-};
-
-static int contains_any(
-    const char *text,
-    const char *const *patterns,
-    size_t pattern_count
-)
-{
-    size_t index;
-    if (text == NULL) {
-        return 0;
-    }
-    for (index = 0; index < pattern_count; ++index) {
-        if (strstr(text, patterns[index]) != NULL
-            || xls_string_contains_ascii_ci(text, patterns[index])) {
-            return 1;
-        }
-    }
-    return 0;
-}
 
 static int cell_has_number(const xls_cell *cell)
 {
@@ -155,8 +64,10 @@ static int number_is_integer(double value)
 
 static int is_code_length(size_t length)
 {
-    return length == 3 || length == 6 || length == 9 || length == 11
-        || length == 12 || length == 15 || length == 18;
+    const xls_rule_heuristics *policy = xls_rules_heuristics();
+    for (size_t i = 0; i < policy->identifier_length_count; ++i)
+        if (length == (size_t)policy->identifier_lengths[i]) return 1;
+    return 0;
 }
 
 static cell_fingerprint fingerprint(const xls_cell *cell)
@@ -212,57 +123,21 @@ static cell_fingerprint fingerprint(const xls_cell *cell)
     }
 }
 
-static int input_semantic(
-    const merge_input *inputs,
-    size_t input_count,
-    const char *const *patterns,
-    size_t pattern_count
-)
+static int input_semantic(const merge_input *inputs, size_t input_count, xls_rule_group group)
 {
-    size_t index;
-    for (index = 0; index < input_count; ++index) {
-        if (inputs[index].cell != NULL
-            && contains_any(
-                inputs[index].cell->value,
-                patterns,
-                pattern_count
-            )) {
-            return 1;
-        }
+    for (size_t i = 0; i < input_count; ++i) {
+        if (inputs[i].cell && xls_rules_match(group, XLS_RULE_TERM, inputs[i].cell->value)) return 1;
     }
     return 0;
 }
 
-static int input_weak_amount_semantic(
-    const merge_input *inputs,
-    size_t input_count
-)
+static int input_weak_amount_semantic(const merge_input *inputs, size_t input_count)
 {
-    size_t index;
-    for (index = 0; index < input_count; ++index) {
-        const char *value = inputs[index].cell == NULL
-            ? NULL
-            : inputs[index].cell->value;
-        if (value == NULL
-            || contains_any(
-                value,
-                code_patterns,
-                sizeof(code_patterns) / sizeof(code_patterns[0])
-            )
-            || contains_any(
-                value,
-                label_patterns,
-                sizeof(label_patterns) / sizeof(label_patterns[0])
-            )) {
-            continue;
-        }
-        if (contains_any(
-            value,
-            weak_amount_patterns,
-            sizeof(weak_amount_patterns) / sizeof(weak_amount_patterns[0])
-        )) {
-            return 1;
-        }
+    for (size_t i = 0; i < input_count; ++i) {
+        const char *value = inputs[i].cell ? inputs[i].cell->value : NULL;
+        if (value && !xls_rules_match(XLS_RULE_CODE, XLS_RULE_TERM, value)
+            && !xls_rules_match(XLS_RULE_LABEL, XLS_RULE_TERM, value)
+            && xls_rules_match(XLS_RULE_WEAK_AMOUNT, XLS_RULE_TERM, value)) return 1;
     }
     return 0;
 }
@@ -285,6 +160,9 @@ static int source_copy(
         target->state = XLS_SOURCE_MISSING;
         return 1;
     }
+    target->input_flags = input->cell->flags;
+    target->format_code = xls_strdup(input->cell->format_code);
+    if (!target->format_code) { xls_set_error(error, XLS_ERROR_MEMORY, "out of memory while copying source format"); return 0; }
     target->state = xls_string_empty(input->cell->value)
         ? XLS_SOURCE_EMPTY
         : XLS_SOURCE_VALUE;
@@ -311,6 +189,7 @@ static void source_free(xls_source_entry *source)
     free(source->filepath);
     free(source->value);
     free(source->raw_value);
+    free(source->format_code);
     memset(source, 0, sizeof(*source));
 }
 
@@ -424,34 +303,16 @@ static char *label_display(
     return result;
 }
 
-static size_t distinct_value_count(
-    const merge_input *inputs,
-    size_t input_count
-)
+static size_t value_variation(const merge_input *inputs, size_t input_count)
 {
-    size_t index;
-    size_t previous;
-    size_t count = 0;
-    for (index = 0; index < input_count; ++index) {
-        const char *value;
-        int found = 0;
-        if (inputs[index].cell == NULL
-            || xls_string_empty(inputs[index].cell->value)) {
-            continue;
-        }
-        value = inputs[index].cell->value;
-        for (previous = 0; previous < index; ++previous) {
-            if (inputs[previous].cell != NULL
-                && strcmp(inputs[previous].cell->value, value) == 0) {
-                found = 1;
-                break;
-            }
-        }
-        if (!found) {
-            ++count;
-        }
+    const char *first = NULL;
+    for (size_t i = 0; i < input_count; ++i) {
+        const xls_cell *cell = inputs[i].cell;
+        if (!cell || xls_string_empty(cell->value)) continue;
+        if (!first) first = cell->value;
+        else if (strcmp(first, cell->value)) return 2;
     }
-    return count;
+    return first != NULL;
 }
 
 static const char *first_format_code(
@@ -548,7 +409,7 @@ static int merged_cell_finish(
     result->single_value = xls_strdup(single_value);
     result->format_code = xls_strdup(format_code);
     result->decision.auto_detected_type = kind;
-    result->decision.confidence = 0.8;
+    result->decision.confidence = 0.0; /* heuristic score is not a calibrated probability */
     result->decision.is_suspicious = suspicious ? 1u : 0u;
     result->decision.reason = xls_strdup(reason);
     if (result->display_value == NULL
@@ -558,6 +419,16 @@ static int merged_cell_finish(
         xls_set_error(error, XLS_ERROR_MEMORY, "out of memory while finalizing merged cell");
         return 0;
     }
+    if (kind == XLS_CELL_SUM || kind == XLS_CELL_AVERAGE) {
+        return xls_merged_cell_set_kind(result, kind, error);
+    }
+    for (size_t i = 0; i < result->source_count; ++i) {
+        unsigned int flags = result->sources[i].input_flags;
+        if ((flags & XLS_CELL_IS_ERROR) != 0u
+            || ((flags & XLS_CELL_HAS_FORMULA) != 0u && !result->sources[i].has_numeric_value)) {
+            result->requires_review = 1;
+        }
+    }
     return 1;
 }
 
@@ -566,8 +437,6 @@ static int merge_one_cell(
     const merge_input *left_inputs,
     size_t input_count,
     neighbor_context context,
-    size_t row,
-    size_t column,
     xls_merged_cell *result,
     xls_error *error
 )
@@ -627,7 +496,7 @@ static int merge_one_cell(
         all_dates = all_dates && (cell->flags & XLS_CELL_IS_DATE) != 0u;
     }
     format_code = first_format_code(inputs, input_count);
-    distinct_count = distinct_value_count(inputs, input_count);
+    distinct_count = value_variation(inputs, input_count);
 
     if (valid_count == 0) {
         return merged_cell_finish(
@@ -635,32 +504,14 @@ static int merge_one_cell(
             "所有来源为空或缺失", 0, error
         );
     }
-    if (row == 0) {
-        return merged_cell_finish(
-            result, XLS_CELL_LABEL,
-            label_display(inputs, input_count, distinct_count),
-            0.0, 0, "", format_code,
-            "首行按表头处理，强制视为标签列",
-            distinct_count > 1, error
-        );
-    }
-
-    code_semantic = input_semantic(
-        left_inputs, input_count,
-        code_patterns, sizeof(code_patterns) / sizeof(code_patterns[0])
-    );
-    amount_semantic = input_semantic(
-        left_inputs, input_count,
-        amount_patterns, sizeof(amount_patterns) / sizeof(amount_patterns[0])
-    );
+    code_semantic = input_semantic(left_inputs, input_count, XLS_RULE_CODE);
+    amount_semantic = input_semantic(left_inputs, input_count, XLS_RULE_AMOUNT);
     weak_amount_semantic = input_weak_amount_semantic(left_inputs, input_count);
-    label_semantic = input_semantic(
-        left_inputs, input_count,
-        label_patterns, sizeof(label_patterns) / sizeof(label_patterns[0])
-    );
-    context_numeric = context.numeric_tendency >= 0.55
+    label_semantic = input_semantic(left_inputs, input_count, XLS_RULE_LABEL);
+    const xls_rule_heuristics *policy = xls_rules_heuristics();
+    context_numeric = context.numeric_tendency >= policy->numeric_tendency
         && context.numeric_tendency > context.label_tendency;
-    column_metric = context.column_metric_tendency >= 0.55;
+    column_metric = context.column_metric_tendency >= policy->numeric_tendency;
     metric_semantic = amount_semantic
         || (!code_semantic && !label_semantic
             && ((weak_amount_semantic ? 1 : 0)
@@ -693,7 +544,7 @@ static int merge_one_cell(
             && blank_count > 0
             && !code_semantic
             && !label_semantic
-            && context.label_tendency < 0.65;
+            && context.label_tendency < policy->single_zero_label_limit;
         if (cell_has_number(only)
             && !is_code_like
             && !code_semantic
@@ -712,7 +563,7 @@ static int merge_one_cell(
             );
         }
         return merged_cell_finish(
-            result, XLS_CELL_SINGLE, xls_strdup(only->value),
+            result, XLS_CELL_LABEL, xls_strdup(only->value),
             0.0, 0, only->value, only->format_code,
             input_count == 1 ? "只有一个有效来源" : "仅有一个非空来源值，按单值显示",
             0, error
@@ -777,67 +628,30 @@ static int merge_one_cell(
             0, error
         );
     }
-    if (column == 0 && all_numeric
-        && !code_like_sequence(inputs, input_count)
-        && distinct_count > 1
-        && (strong_numeric || context_numeric)) {
-        return merged_cell_finish(
-            result, XLS_CELL_SUM, xls_format_number(total, format_code),
-            total, 0, "", format_code,
-            "首列以数值格式为主且上下文支持，按求和处理", 0, error
-        );
-    }
-    if (distinct_count == 1 || column == 0
-        || (!all_numeric
+    if (distinct_count == 1 || (!all_numeric
             && ((format_code != NULL
-                    && (strcmp(format_code, "@") == 0
-                        || strcmp(format_code, ";;;") == 0))
-                || label_semantic
-                || context.label_tendency >= 0.5))) {
+                    && (strcmp(format_code, "@") == 0 || strcmp(format_code, ";;;") == 0))
+                || label_semantic || context.label_tendency >= policy->label_tendency))) {
         return merged_cell_finish(
-            result, XLS_CELL_LABEL,
-            label_display(inputs, input_count, distinct_count),
+            result, XLS_CELL_LABEL, label_display(inputs, input_count, distinct_count),
             0.0, 0, "", format_code,
-            distinct_count == 1
-                ? "所有有效来源值一致，按标签处理"
-                : column == 0
-                    ? "首列采用保守策略，按标签处理"
-                    : "文本格式或上下文偏向标签，按标签处理",
+            distinct_count == 1 ? "所有有效来源值一致，按标签处理"
+                : "文本格式或上下文偏向标签，按标签处理",
             distinct_count > 1, error
         );
     }
-    {
-        char buffer[64];
-        (void)snprintf(buffer, sizeof(buffer), "%zu条", distinct_count);
-        return merged_cell_finish(
-            result, XLS_CELL_MIXED, xls_strdup(buffer),
-            0.0, distinct_count, "", NULL,
-            "存在多个不同的非聚合值", 0, error
-        );
-    }
+    return merged_cell_finish(
+        result, XLS_CELL_LABEL, label_display(inputs, input_count, distinct_count),
+        0.0, 0, "", format_code, "不同的非聚合来源值按标签保留共同前缀", 0, error
+    );
 }
 
 static int is_metric_anchor(const xls_cell *cell)
 {
-    if (cell == NULL || xls_string_empty(cell->value)) {
+    if (!cell || xls_string_empty(cell->value) || xls_rules_match(XLS_RULE_CODE, XLS_RULE_TERM, cell->value))
         return 0;
-    }
-    if (contains_any(
-        cell->value,
-        code_patterns,
-        sizeof(code_patterns) / sizeof(code_patterns[0])
-    )) {
-        return 0;
-    }
-    return contains_any(
-        cell->value,
-        amount_patterns,
-        sizeof(amount_patterns) / sizeof(amount_patterns[0])
-    ) || contains_any(
-        cell->value,
-        weak_amount_patterns,
-        sizeof(weak_amount_patterns) / sizeof(weak_amount_patterns[0])
-    );
+    return xls_rules_match(XLS_RULE_AMOUNT, XLS_RULE_TERM, cell->value)
+        || xls_rules_match(XLS_RULE_WEAK_AMOUNT, XLS_RULE_TERM, cell->value);
 }
 
 static const xls_cell *nearest_label(
@@ -918,7 +732,7 @@ static neighbor_context build_neighbor_context(
     double label_score = 0.0;
     double total_weight = 0.0;
     size_t offset;
-    for (offset = 1; offset <= 3; ++offset) {
+    for (offset = 1; offset <= xls_rules_heuristics()->neighbor_radius; ++offset) {
         size_t positions[2];
         size_t position_count = 0;
         size_t position_index;
@@ -993,6 +807,7 @@ static void merged_cell_free(xls_merged_cell *cell)
 
 void xls_merged_sheet_free(xls_merged_sheet *sheet)
 {
+    if (sheet) free(sheet->template_filepath);
     size_t index;
     if (sheet == NULL) {
         return;
@@ -1008,9 +823,84 @@ void xls_merged_sheet_free(xls_merged_sheet *sheet)
         }
     }
     free(sheet->source_files);
+    free(sheet->merged_ranges);
     free(sheet->cells);
     free(sheet->sheet_name);
     memset(sheet, 0, sizeof(*sheet));
+}
+
+static int merge_field_rules(xls_merged_sheet *sheet, xls_error *error)
+{
+    size_t header = xls_field_header_row(sheet);
+    for (size_t row = 0; row < sheet->row_count; ++row) {
+        for (size_t col = 0; col < sheet->column_count; ++col) {
+            xls_merged_cell *cell = xls_merged_sheet_cell_mutable(sheet, row, col);
+            xls_field_context context;
+            xls_field_resolve(sheet, header, row, col, &context);
+            cell->field_flags = context.flags;
+            xls_field_evidence evidence = xls_field_measure(cell);
+            xls_cell_kind kind = cell->kind;
+            const char *reason = NULL;
+            int review = 0;
+            unsigned int facts = 0;
+            if (context.flags & XLS_FIELD_IDENTIFIER || (evidence.dates && !evidence.numeric))
+                facts |= XLS_RULE_IDENTIFIED;
+            const xls_cell_kind requested = context.flags & XLS_FIELD_MEAN ? XLS_CELL_AVERAGE : XLS_CELL_SUM;
+            const char *issue = xls_field_operation_issue(context.flags, &evidence, requested, 1);
+            if (evidence.numeric || (context.metric_slot && evidence.invalid)) {
+                if (issue && (context.flags & (XLS_FIELD_WEIGHTED | XLS_FIELD_RATIO | XLS_FIELD_UNIT_COST
+                        | XLS_FIELD_MEAN | XLS_FIELD_ADDITIVE_UNIT | XLS_FIELD_UNIT_CONFLICT) || evidence.percent || evidence.dates))
+                    facts |= XLS_RULE_INCOMPATIBLE;
+                if (context.flags & XLS_FIELD_MEAN) facts |= XLS_RULE_EXPLICIT_MEAN;
+                if (context.metric_slot && context.flags & (XLS_FIELD_ADDITIVE_UNIT | XLS_FIELD_AMOUNT_HEADING))
+                    facts |= XLS_RULE_DECLARED_ADDITIVE;
+            }
+            xls_rule_action action = xls_rules_action(facts);
+            if (action == XLS_RULE_USE_LABEL) {
+                kind = XLS_CELL_LABEL;
+                reason = "模板标识或日期按标签处理";
+            } else if (action == XLS_RULE_REVIEW || ((action == XLS_RULE_USE_SUM || action == XLS_RULE_USE_AVERAGE) && issue)) {
+                kind = XLS_CELL_LABEL;
+                reason = issue ? issue : "请核对字段的汇总口径";
+                review = 1;
+            } else if (action == XLS_RULE_USE_SUM || action == XLS_RULE_USE_AVERAGE) {
+                kind = action == XLS_RULE_USE_AVERAGE ? XLS_CELL_AVERAGE : XLS_CELL_SUM;
+                reason = kind == XLS_CELL_AVERAGE ? "字段明确采用算术平均"
+                    : "模板字段与各来源计量口径一致，按对应位置求和";
+            }
+            if (!reason) {
+                cell->decision.requires_review = cell->requires_review;
+                continue;
+            }
+            if (cell->kind != kind && !xls_merged_cell_set_kind(cell, kind, error)) return 0;
+            char *explanation = xls_strdup(reason);
+            if (!explanation) {
+                xls_set_error(error, XLS_ERROR_MEMORY, "内存不足，无法记录字段汇总依据");
+                return 0;
+            }
+            free(cell->decision.reason);
+            cell->decision.reason = explanation;
+            cell->decision.auto_detected_type = kind;
+            cell->is_overridden = 0;
+            if (review) {
+                cell->requires_review = 1;
+                cell->sum = 0;
+                cell->decision.is_suspicious = 1;
+            }
+            cell->decision.requires_review = cell->requires_review;
+        }
+    }
+    return 1;
+}
+
+static int compare_merged_ranges(const void *left, const void *right)
+{
+    const xls_cell_range *a = left, *b = right;
+    if (a->first_row != b->first_row) return a->first_row < b->first_row ? -1 : 1;
+    if (a->first_column != b->first_column) return a->first_column < b->first_column ? -1 : 1;
+    if (a->last_row != b->last_row) return a->last_row < b->last_row ? -1 : 1;
+    if (a->last_column != b->last_column) return a->last_column < b->last_column ? -1 : 1;
+    return 0;
 }
 
 int xls_merge_sheet(
@@ -1168,7 +1058,6 @@ int xls_merge_sheet(
                     sheets, included_count, row, column,
                     metric_tendencies[column]
                 ),
-                row, column,
                 &result->cells[row * max_columns + column],
                 error
             )) {
@@ -1184,9 +1073,28 @@ int xls_merge_sheet(
             free(left_inputs);
         }
     }
+    if (included_count && sheets[0]->merged_range_count) {
+        size_t count = sheets[0]->merged_range_count;
+        result->merged_ranges = calloc(count, sizeof(*result->merged_ranges));
+        if (!result->merged_ranges) {
+            free(metric_tendencies);
+            free(sheets);
+            free(included_workbooks);
+            xls_merged_sheet_free(result);
+            xls_set_error(error, XLS_ERROR_MEMORY, "内存不足，无法记录合并表头");
+            return 0;
+        }
+        memcpy(result->merged_ranges, sheets[0]->merged_ranges, count * sizeof(*result->merged_ranges));
+        qsort(result->merged_ranges, count, sizeof(*result->merged_ranges), compare_merged_ranges);
+        result->merged_range_count = count;
+    }
     free(metric_tendencies);
     free(sheets);
     free(included_workbooks);
+    if (!merge_field_rules(result, error)) {
+        xls_merged_sheet_free(result);
+        return 0;
+    }
     xls_error_clear(error);
     return 1;
 }
@@ -1309,27 +1217,33 @@ int xls_merged_cell_set_kind(
     size_t index;
     if (cell == NULL
         || kind < XLS_CELL_LABEL
-        || kind > XLS_CELL_SINGLE) {
+        || kind > XLS_CELL_AVERAGE) {
         xls_set_error(error, XLS_ERROR_ARGUMENT, "invalid merged cell override");
         return 0;
     }
-    distinct_count = source_distinct_count(cell->sources, cell->source_count);
-    if (kind == XLS_CELL_SUM) {
-        for (index = 0; index < cell->source_count; ++index) {
-            if (cell->sources[index].has_numeric_value != 0u) {
-                sum += cell->sources[index].numeric_value;
-            }
-        }
-        display = xls_format_number(sum, cell->format_code);
+    size_t numeric_count = 0;
+    unsigned int pending = 0;
+    if (kind == XLS_CELL_SUM || kind == XLS_CELL_AVERAGE) {
+        xls_field_evidence evidence = xls_field_measure(cell);
+        pending = xls_field_operation_issue(cell->field_flags, &evidence, kind, 0) != NULL;
+        numeric_count = evidence.numeric;
+        sum = evidence.total;
+        if (kind == XLS_CELL_AVERAGE && numeric_count) sum /= (double)numeric_count;
+        const char *format = evidence.percent ? evidence.percent_format : cell->format_code;
+        display = pending ? xls_strdup("待确认") : numeric_count ? xls_format_number(sum, format) : xls_strdup("");
     } else if (kind == XLS_CELL_LABEL) {
-        display = source_label_display(
-            cell->sources,
-            cell->source_count,
-            distinct_count
-        );
+        const char *first = NULL;
+        distinct_count = 0;
+        for (index = 0; index < cell->source_count; ++index) {
+            const xls_source_entry *source = &cell->sources[index];
+            if (source->state != XLS_SOURCE_VALUE || xls_string_empty(source->value)) continue;
+            if (!first) { first = source->value; distinct_count = 1; }
+            else if (strcmp(first, source->value)) { distinct_count = 2; break; }
+        }
+        display = source_label_display(cell->sources, cell->source_count, distinct_count);
     } else if (kind == XLS_CELL_MIXED) {
         char buffer[64];
-        mixed_count = distinct_count;
+        mixed_count = source_distinct_count(cell->sources, cell->source_count);
         (void)snprintf(buffer, sizeof(buffer), "%zu条", mixed_count);
         display = xls_strdup(buffer);
     } else {
@@ -1361,7 +1275,9 @@ int xls_merged_cell_set_kind(
     cell->display_value = display;
     cell->single_value = single;
     cell->kind = kind;
-    cell->sum = sum;
+    cell->sum = pending ? 0.0 : sum;
+    cell->requires_review = pending;
+    cell->valid_numeric_count = numeric_count;
     cell->mixed_count = mixed_count;
     cell->is_overridden = kind == cell->decision.auto_detected_type ? 0u : 1u;
     xls_error_clear(error);
@@ -1377,9 +1293,7 @@ int xls_merged_cell_restore_automatic(
         xls_set_error(error, XLS_ERROR_ARGUMENT, "merged cell must not be null");
         return 0;
     }
-    return xls_merged_cell_set_kind(
-        cell,
-        cell->decision.auto_detected_type,
-        error
-    );
+    if (!xls_merged_cell_set_kind(cell, cell->decision.auto_detected_type, error)) return 0;
+    cell->requires_review |= cell->decision.requires_review;
+    return 1;
 }

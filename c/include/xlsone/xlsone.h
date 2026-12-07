@@ -28,7 +28,9 @@ typedef enum xls_cell_flags {
     XLS_CELL_HAS_RAW_VALUE = 1u << 0,
     XLS_CELL_HAS_NUMERIC_VALUE = 1u << 1,
     XLS_CELL_HAS_FORMAT_CODE = 1u << 2,
-    XLS_CELL_IS_DATE = 1u << 3
+    XLS_CELL_IS_DATE = 1u << 3,
+    XLS_CELL_HAS_FORMULA = 1u << 4,
+    XLS_CELL_IS_ERROR = 1u << 5
 } xls_cell_flags;
 
 typedef struct xls_cell {
@@ -39,11 +41,20 @@ typedef struct xls_cell {
     unsigned int flags;
 } xls_cell;
 
+typedef struct xls_cell_range {
+    size_t first_row;
+    size_t first_column;
+    size_t last_row;
+    size_t last_column;
+} xls_cell_range;
+
 typedef struct xls_sheet {
     char *name;
     size_t row_count;
     size_t column_count;
     xls_cell *cells;
+    xls_cell_range *merged_ranges;
+    size_t merged_range_count;
 } xls_sheet;
 
 typedef struct xls_workbook {
@@ -64,8 +75,10 @@ typedef struct xls_source_entry {
     char *filepath;
     char *value;
     char *raw_value;
+    char *format_code;
     double numeric_value;
     unsigned int has_numeric_value;
+    unsigned int input_flags;
     xls_source_state state;
 } xls_source_entry;
 
@@ -84,13 +97,15 @@ typedef enum xls_cell_kind {
     XLS_CELL_LABEL,
     XLS_CELL_SUM,
     XLS_CELL_MIXED,
-    XLS_CELL_SINGLE
+    XLS_CELL_SINGLE, /* legacy serialization only */
+    XLS_CELL_AVERAGE
 } xls_cell_kind;
 
 typedef struct xls_merge_decision {
     xls_cell_kind auto_detected_type;
     double confidence;
     unsigned int is_suspicious;
+    unsigned int requires_review;
     char *reason;
 } xls_merge_decision;
 
@@ -104,16 +119,23 @@ typedef struct xls_merged_cell {
     xls_source_entry *sources;
     size_t source_count;
     unsigned int is_overridden;
+    unsigned int is_manual;
+    unsigned int requires_review;
+    size_t valid_numeric_count;
     xls_merge_decision decision;
+    unsigned int field_flags;
 } xls_merged_cell;
 
 typedef struct xls_merged_sheet {
     char *sheet_name;
+    char *template_filepath;
     size_t row_count;
     size_t column_count;
     xls_merged_cell *cells;
     char **source_files;
     size_t source_file_count;
+    xls_cell_range *merged_ranges;
+    size_t merged_range_count;
 } xls_merged_sheet;
 
 typedef enum xls_merge_readiness {
@@ -125,7 +147,8 @@ typedef enum xls_validation_issue_code {
     XLS_ISSUE_EMPTY_WORKBOOK,
     XLS_ISSUE_MISSING_SHEET,
     XLS_ISSUE_ROW_COUNT_MISMATCH,
-    XLS_ISSUE_COLUMN_COUNT_MISMATCH
+    XLS_ISSUE_COLUMN_COUNT_MISMATCH,
+    XLS_ISSUE_LAYOUT_MISMATCH
 } xls_validation_issue_code;
 
 typedef struct xls_validation_issue {
@@ -233,6 +256,21 @@ int xls_export_xlsx(
     const char *watermark,
     xls_error *error
 );
+
+/* Partial exports replace skipped source sheets with notices and include a report. */
+int xls_export_xlsx_report(
+    const char *template_path,
+    const xls_merged_sheet *sheets,
+    size_t sheet_count,
+    const xls_validation_report *report,
+    const char *output_path,
+    const char *watermark,
+    xls_error *error
+);
+
+int xls_merge_validated_sheet(const xls_workbook *workbooks, size_t workbook_count,
+    const xls_validation_report *report, const char *name,
+    xls_merged_sheet *result, xls_error *error);
 
 int xls_merge_sheet(
     const xls_workbook *workbooks,

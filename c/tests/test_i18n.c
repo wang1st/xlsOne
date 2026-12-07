@@ -96,10 +96,42 @@ static void test_preference_round_trip(void)
     CHECK(remove(path) == 0);
 }
 
+static void test_sheet_rules_card(void)
+{
+    const struct {
+        xls_ui_language language;
+        const char *title, *action, *undo;
+    } cases[] = {
+        {XLS_UI_LANGUAGE_ZH_HANS, "本表汇总规则", "用 AI 调整规则", "撤销 AI 修改"},
+        {XLS_UI_LANGUAGE_ZH_HANT, "本表彙總規則", "用 AI 調整規則", "復原 AI 變更"},
+        {XLS_UI_LANGUAGE_JAPANESE, "シートの集計ルール", "AIでルールを更新", "AIの変更を取り消す"},
+        {XLS_UI_LANGUAGE_ENGLISH, "Sheet aggregation rules", "Update rules with AI", "Undo AI changes"}
+    };
+    for(size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
+        xls_i18n_set_language(cases[i].language);
+        CHECK(!strcmp(xls_i18n_translate("本表汇总规则"), cases[i].title));
+        CHECK(!strcmp(xls_i18n_translate("用 AI 调整规则"), cases[i].action));
+        CHECK(!strcmp(xls_i18n_translate("撤销 AI 修改"), cases[i].undo));
+        if(cases[i].language != XLS_UI_LANGUAGE_ZH_HANS) {
+            const char *states[] = {"决定各单元格是求和、取平均，还是按标签处理。",
+                "已修改 %zu 处，%zu 处待确认", "下一处待确认 >", "取消判断",
+                "正在判断 %d / %zu 个字段", "AI 判断失败，当前处理结果已保留",
+                "请检查 AI 设置后重试", "已撤销本表最近一次 AI 修改"};
+            for(size_t j = 0; j < sizeof(states)/sizeof(states[0]); ++j)
+                CHECK(strcmp(xls_i18n_translate(states[j]), states[j]) != 0);
+        }
+        char result[256];
+        (void)snprintf(result, sizeof(result), xls_i18n_translate("已修改 %zu 处，%zu 处待确认"), (size_t)5, (size_t)2);
+        CHECK(strstr(result, "5") && strstr(result, "2") && !strchr(result, '%'));
+    }
+    xls_i18n_set_language(XLS_UI_LANGUAGE_ZH_HANS);
+}
+
 int main(void)
 {
     test_language_codes();
     test_catalog();
+    test_sheet_rules_card();
     test_preference_round_trip();
     if (failures != 0) {
         fprintf(stderr, "%d i18n assertion(s) failed\n", failures);

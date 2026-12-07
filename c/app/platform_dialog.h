@@ -29,7 +29,10 @@ int xls_platform_write_text_file(const char *path, const char *contents);
 int xls_platform_read_license(char **contents, int64_t *last_seen_utc);
 int xls_platform_write_license(const char *contents, int64_t last_seen_utc);
 int xls_platform_read_rules(char **contents);
+int xls_platform_aggregation_rules_path(char *path, size_t capacity);
 int xls_platform_write_rules(const char *contents);
+int xls_platform_read_ai_document(int recipes, char **contents);
+int xls_platform_write_ai_document(int recipes, const char *contents);
 void xls_platform_free_paths(char **paths, size_t path_count);
 
 #endif

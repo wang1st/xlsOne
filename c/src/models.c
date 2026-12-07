@@ -1,4 +1,5 @@
 #include "internal.h"
+#include "rules.h"
 
 #include <ctype.h>
 #include <errno.h>
@@ -34,19 +35,23 @@ int xls_parse_number(const char *text, double *value)
     size_t output_index = 0;
     long last_comma = -1;
     long last_period = -1;
+    size_t commas = 0, periods = 0;
     int negative = 0;
     double parsed;
 
     if (text == NULL || value == NULL) {
         return 0;
     }
-    trimmed = xls_trimdup(text);
+    char display[384];
+    if (!xls_rules_normalize(text, display, sizeof(display))) return 0;
+    trimmed = xls_trimdup(display);
     if (trimmed == NULL || trimmed[0] == '\0') {
         free(trimmed);
         return 0;
     }
     length = strlen(trimmed);
-    if (length == 3 && xls_string_all_ascii_digits(trimmed)) {
+    /* Preserve zero-padded text identifiers while accepting ordinary numbers. */
+    if (length > 1 && trimmed[0] == '0' && xls_string_all_ascii_digits(trimmed)) {
         free(trimmed);
         return 0;
     }
@@ -59,6 +64,14 @@ int xls_parse_number(const char *text, double *value)
     } else if (body[0] == '-') {
         ++body;
         negative = 1;
+    } else if ((unsigned char)body[0] >= 0xe0u && length >= 3) {
+        char marker[4];
+        memcpy(marker, body, 3);
+        marker[3] = 0;
+        if (xls_rules_match(XLS_RULE_NEGATIVE_PREFIX, XLS_RULE_EXACT, marker)) {
+            body += 3;
+            negative = 1;
+        }
     }
     while (*body != '\0' && isspace((unsigned char)*body)) {
         ++body;
@@ -71,39 +84,56 @@ int xls_parse_number(const char *text, double *value)
     for (index = 0; index < length; ++index) {
         if (body[index] == ',') {
             last_comma = (long)index;
+            ++commas;
         } else if (body[index] == '.') {
             last_period = (long)index;
+            ++periods;
         }
     }
 
+    char decimal = '.', group = 0;
+    if (commas && periods) {
+        decimal = last_comma > last_period ? ',' : '.';
+        group = decimal == ',' ? '.' : ',';
+    } else if (commas == 1 && length - (size_t)last_comma != 4) {
+        decimal = ',';
+    } else if (commas) {
+        group = ',';
+    } else if (periods > 1) {
+        group = '.';
+        decimal = 0;
+    }
     normalized = (char *)malloc(length + 1);
     if (normalized == NULL) {
         free(trimmed);
         return 0;
     }
+    size_t group_digits = 0;
+    int separated = 0, decimal_seen = 0, valid = 1;
     for (index = 0; index < length; ++index) {
-        char character = body[index];
-        if (last_comma >= 0 && last_period >= 0) {
-            if (length - (size_t)last_comma <= 3u) {
-                if (character == '.') {
-                    continue;
-                }
-                if (character == ',') {
-                    character = '.';
-                }
-            } else if (character == ',') {
-                continue;
+        const char character = body[index];
+        if (group && character == group) {
+            if (decimal_seen || !group_digits || group_digits > 3 || (separated && group_digits != 3)) {
+                valid = 0;
+                break;
             }
-        } else if (last_comma >= 0) {
-            if (length - (size_t)last_comma == 3u) {
-                if (character == ',') {
-                    character = '.';
-                }
-            } else if (character == ',') {
-                continue;
-            }
+            group_digits = 0;
+            separated = 1;
+            continue;
         }
-        normalized[output_index++] = character;
+        if (character == decimal || character == 'e' || character == 'E') {
+            if (separated && group_digits != 3) { valid = 0; break; }
+            separated = 0;
+            decimal_seen = 1;
+        } else if (isdigit((unsigned char)character)) {
+            ++group_digits;
+        }
+        normalized[output_index++] = character == decimal ? '.' : character;
+    }
+    if (!valid || (separated && group_digits != 3)) {
+        free(normalized);
+        free(trimmed);
+        return 0;
     }
     normalized[output_index] = '\0';
 
@@ -247,6 +277,8 @@ const char *xls_cell_kind_name(xls_cell_kind kind)
         return "label";
     case XLS_CELL_SUM:
         return "sum";
+    case XLS_CELL_AVERAGE:
+        return "average";
     case XLS_CELL_MIXED:
         return "mixed";
     case XLS_CELL_SINGLE:
@@ -476,6 +508,7 @@ void xls_sheet_free(xls_sheet *sheet)
         xls_cell_free(&sheet->cells[index]);
     }
     free(sheet->cells);
+    free(sheet->merged_ranges);
     free(sheet->name);
     memset(sheet, 0, sizeof(*sheet));
 }

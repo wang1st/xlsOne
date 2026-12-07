@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "locales": {
+    "zh-CN": {
+      "amount": ["预算数", "决算数", "执行数", "收入", "支出", "金额", "金额合计", "回款", "成本", "费用", "开支", "累计", "数量", "人数", "件数", "完成量", "合计", "总计", "小计", "总额", "数额", "额度", "总价", "预算", "利润", "净额", "余额", "税额", "税金", "补贴", "补助", "拨款", "执行", "决算", "人口", "户数", "家数", "人员", "编制", "职工", "本期", "本年", "上期", "上年", "万元", "元", "合計", "小計", "利潤", "補貼", "補助", "執行", "人員", "編制", "総計", "個数", "値", "予算", "収入", "原価", "利益", "決算", "世帯数", "残高", "売上", "売上高", "仕入高", "発注点", "円"],
+      "weak_amount": ["数", "额", "值", "量", "个数", "个", "個", "値"],
+      "code": ["代码", "编码", "编号", "序号", "号码", "证号", "区划", "邮编", "身份证", "电话", "统一社会信用代码", "账号", "单号", "流水号", "科目号", "行政区划", "邮政编码", "传真", "统一代码", "社会信用代码", "学号", "工号", "户号", "卡号", "订单号", "票号", "发票号", "批号", "书号", "卷号", "册号", "期号", "版号", "件号", "条码", "档案编号", "档案号", "准考证号", "资格证号", "许可证号", "机号", "箱号", "包号", "袋号", "法人代码", "单位代码", "區劃", "行政區劃", "身份證", "電話", "傳真", "番号", "整理番号", "管理番号", "電話番号", "口座番号", "注文番号", "伝票番号", "学籍番号", "社員番号", "顧客番号", "期間", "日付", "年月日", "時間", "参照番号"],
+      "label": ["名称", "姓名", "描述", "说明", "备注", "标题", "类型", "性质", "状态", "单位", "来源", "部门", "类别", "名字", "内容", "详情", "事项", "经费", "名稱", "備註", "標題", "詳情", "性質", "來源", "事項", "名前", "説明", "摘要", "詳細", "備考", "注記", "区分", "状態", "所属", "担当", "取引先", "商品名", "支払先", "承認状況", "仕入先", "状況", "税区分"],
+      "ratio": ["率", "比例", "比重", "百分比", "百分点"],
+      "unit_cost": ["单价", "均价", "人均", "户均", "平均", "元/"],
+      "mean": ["算术平均", "简单平均", "非加权平均"],
+      "weighted": ["加权平均", "加权"],
+      "additive_unit": ["元", "千元", "万元", "亿元", "人民币元", "人民币千元", "人民币万元", "人民币亿元", "人", "户", "件", "个", "项", "家", "台", "套", "张", "笔", "吨", "千克", "平方米", "公顷", "亩", "公里", "小时", "人日"],
+      "unit_heading": ["单位", "计量单位", "金额单位"],
+      "anchor": ["项目", "项目名称", "指标", "指标名称", "科目", "科目名称", "序号", "编码", "代码", "编号", "名称", "类别"],
+      "identifier": ["序号", "编码", "代码", "编号", "项目编码", "科目编码", "行政区划代码", "身份证号", "日期", "报表年度", "年度", "年份", "月份", "期间"],
+      "period": ["年度", "年份", "月份", "日期", "期间", "填报年度", "填报年份", "填报月份", "填报日期", "报表年度", "报表期间", "报告期", "统计期间", "所属期间", "报表年月", "年月", "所属年度", "会计期间"],
+      "metadata": ["上报单位", "填报单位", "编报单位", "报送单位", "联系人", "填报人", "编制单位", "姓名", "联系电话", "身份证", "手机号", "邮箱", "地址", "单位名称", "企业名称", "机构名称"],
+      "unit_nonadditive": ["百分比", "百分点", "元/人", "元/户", "元/件", "万元/亩"],
+      "public_hint": ["一般公共预算", "政府性基金", "国有资本经营", "社会保险基金", "预算", "决算", "收入", "支出", "金额", "数量", "人数", "面积", "长度", "销售", "回款", "成本", "费用", "累计", "完成", "计划", "执行", "指标", "项目", "比重", "加权", "完成率", "比例", "百分比", "百分点", "单价", "价格", "算术平均", "简单平均", "平均", "增长率", "总计", "合计", "小计", "编码", "代码", "编号", "序号", "单位", "本期", "上期", "期末", "期初", "本年", "上年"]
+    },
+    "zh-TW": {
+      "amount": ["歲入", "歲出", "預算數", "決算數", "執行數", "收入", "支出", "金額", "補助", "餘絀", "實現數", "數量", "人數", "筆數", "累計", "總計", "總額", "數額", "額度", "總價", "數值", "預算", "費用", "淨額", "餘額", "稅額", "稅金", "撥款", "戶數", "家數", "職工", "総額", "消費税", "執行額", "職員数"],
+      "weak_amount": ["數", "額", "值", "量", "個數", "個"],
+      "code": ["代碼", "編碼", "編號", "序號", "號碼", "證號", "區劃", "郵遞區號", "統一編號", "身分證", "電話", "預算科目代號", "機關代號", "統編", "帳號", "郵編", "學號", "工號", "戶號", "卡號", "單號", "訂單號", "票號", "發票號", "批號", "書號", "卷號", "冊號", "期號", "版號", "件號", "條碼", "流水號", "檔案編號", "檔案號", "准考證號", "資格證號", "許可證號", "機號", "箱號", "包號", "袋號", "法人代碼", "單位代碼", "郵便番号", "請求書番号"],
+      "label": ["名稱", "姓名", "描述", "說明", "備註", "標題", "類型", "性質", "狀態", "單位", "來源", "部門", "類別", "組別", "部门", "經費", "執行單位", "種類", "分類", "部署", "費目"],
+      "ratio": ["率", "比率", "比例", "比重", "占比", "百分比", "百分點"],
+      "unit_cost": ["單價", "均價", "人均", "戶均", "平均", "元/"],
+      "mean": ["算術平均", "簡單平均", "非加權平均"],
+      "weighted": ["加權平均", "加權"],
+      "additive_unit": ["元", "千元", "萬元", "億元", "新臺幣元", "新臺幣千元", "新臺幣萬元", "新臺幣億元", "新台幣元", "新台幣千元", "新台幣萬元", "新台幣億元", "NT$", "NT$ thousands", "TWD", "人", "戶", "件", "個", "項", "家", "台", "套", "張", "筆", "公噸", "公斤", "平方公尺", "公頃", "人日"],
+      "unit_heading": ["單位", "計量單位", "金額單位"],
+      "anchor": ["項目", "項目名稱", "指標", "指標名稱", "科目", "科目名稱", "名稱", "序號", "編號", "編碼", "代碼", "代號", "類別", "區分", "款", "目", "節"],
+      "identifier": ["序號", "編碼", "代碼", "代號", "編號", "機關代號", "科目代號", "科目編號", "身分證號", "統一編號", "日期", "年度", "月份", "期間"],
+      "period": ["年度", "年份", "月份", "日期", "期間", "報表年度", "報表期間", "會計期間", "統計期間", "所屬期間", "填報年度", "民國年度"],
+      "metadata": ["機關名稱", "填報機關", "機關單位", "填表人", "承辦人", "聯絡人", "聯絡電話", "電話", "地址", "單位名稱", "姓名"],
+      "unit_nonadditive": ["百分比", "百分點", "元/人", "元/戶", "元/件"],
+      "public_hint": ["歲入", "歲出", "預算數", "決算數", "執行數", "收入", "支出", "金額", "補助", "餘絀", "實現數", "累計", "數量", "人數", "管理費", "計畫", "實際", "科目", "分配數", "保留數", "實現", "比率", "比重", "占比", "百分比", "百分點", "加權", "算術平均", "簡單平均", "平均", "單價", "合計", "小計", "執行率", "單位", "序號", "編號", "代號", "年度"]
+    },
+    "ja-JP": {
+      "amount": ["予算現額", "当初予算", "補正予算", "決算額", "支出済額", "収入済額", "調定額", "歳入", "歳出", "収益", "収入", "支出", "費用", "金額", "総額", "件数", "数量", "人数", "累計", "繰越額", "コスト"],
+      "weak_amount": ["数", "額", "値", "量", "個数", "個"],
+      "code": ["コード", "番号", "整理番号", "管理番号", "ID", "郵便番号", "電話番号", "口座番号", "伝票番号", "学籍番号", "顧客番号", "バーコード", "参照番号", "シリアル番号"],
+      "label": ["名称", "名前", "区分", "分類", "備考", "注記", "摘要", "名称", "商品名", "所属", "状況", "担当", "部署", "単位", "タイトル", "コメント", "カテゴリ", "ステータス"],
+      "ratio": ["率", "比率", "割合", "構成比", "前年比", "前年度比", "ポイント", "パーセント", "伸び率"],
+      "unit_cost": ["単価", "平均", "一人当たり", "一件当たり", "１人当たり", "1人当たり", "円/"],
+      "mean": ["算術平均", "単純平均", "非加重平均"],
+      "weighted": ["加重平均", "加重"],
+      "additive_unit": ["円", "千円", "万円", "百万円", "億円", "JPY", "人", "件", "個", "世帯", "台", "冊", "本", "枚", "箇所", "時間", "人日", "トン", "kg", "平方メートル"],
+      "unit_heading": ["単位", "計量単位", "金額単位"],
+      "anchor": ["項目", "事業", "科目", "指標", "勘定科目", "区分", "分類", "款", "項", "目", "節", "名称", "事業名", "番号", "コード", "団体名"],
+      "identifier": ["番号", "コード", "決算コード", "団体コード", "自治体コード", "科目コード", "科目番号", "郵便番号", "年度", "月", "年月", "年月日", "日付", "期間"],
+      "period": ["年度", "会計年度", "決算年度", "予算年度", "期間", "集計期間", "対象期間", "対象年月", "報告期間", "年月", "報告年度", "月次", "日付"],
+      "metadata": ["団体名", "提出団体", "都道府県名", "市区町村名", "提出者", "担当者", "氏名", "連絡先", "電話番号", "住所", "メールアドレス"],
+      "unit_nonadditive": ["パーセント", "ポイント", "円/人", "円/件"],
+      "public_hint": ["予算現額", "当初予算", "決算額", "支出済額", "収入済額", "調定額", "歳入", "歳出", "収入", "支出", "費用", "金額", "総額", "件数", "数量", "人数", "集計", "累計", "比率", "構成比", "前年度比", "執行率", "割合", "加重", "算術平均", "単純平均", "平均", "単価", "科目", "区分", "単位", "番号", "コード", "年度"]
+    },
+    "en": {
+      "amount": ["sum", "total", "subtotal", "grand total", "amount", "quantity", "qty", "gross", "balance", "budget", "revenue", "income", "expenditure", "expense", "cost", "fee", "profit", "receipts", "outlays", "tax", "fund", "population", "headcount", "appropriation", "subsidy", "outturn", "actual", "actuals", "forecast", "year-to-date", "year to date", "YTD", "cumulative", "total amount", "total price", "net", "staff", "execution", "allowance"],
+      "weak_amount": ["count", "qty", "amount", "number of", "vacancies", "surplus", "val", "amt", "num", "staff count", "active staff", "retired"],
+      "code": ["code", "id", "identifier", "no.", "index", "serial", "ref", "ref.", "reference", "zip", "postal code", "postcode", "zipcode", "phone", "tel", "fax", "telephone", "account no", "invoice no", "order no", "period", "date", "time", "year", "month", "ID", "TEL", "FAX", "no", "account"],
+      "label": ["name", "label", "description", "title", "remark", "note", "notes", "type", "kind", "category", "classification", "status", "content", "detail", "comment", "department", "unit", "source", "desc", "details", "funding type", "unit type", "implementing unit"],
+      "ratio": ["rate", "ratio", "percent", "percentage", "percentage point", "share of", "proportion", "per cent"],
+      "unit_cost": ["unit price", "average", "per capita", "per unit", "per person", "per item", "price per"],
+      "mean": ["arithmetic mean", "simple average", "unweighted average", "unweighted mean"],
+      "weighted": ["weighted mean", "weighted average", "weighted rate"],
+      "additive_unit": ["$", "US$", "£", "USD", "GBP", "EUR", "dollars", "US dollars", "pounds", "USD thousands", "USD millions", "GBP thousands", "GBP millions", "$ thousands", "$ millions", "$ million", "£ thousands", "£ millions", "£ million", "£000", "$000", "people", "persons", "count", "items", "units", "cases", "hours", "person-days", "kg", "tonnes"],
+      "unit_heading": ["unit", "units", "unit of measure", "uom", "unit of account"],
+      "anchor": ["field", "item", "metric", "indicator", "account", "category", "description", "line item", "line", "code", "id", "name", "index", "department", "service"],
+      "identifier": ["id", "code", "index", "account code", "account number", "line number", "item number", "reference number", "date", "year", "month", "period", "fiscal year", "financial year", "FY"],
+      "period": ["fiscal year", "financial year", "FY", "reporting period", "reporting date", "report date", "as of", "as at", "period", "month", "year", "accounting period", "year ended", "date"],
+      "metadata": ["reporting entity", "organisation", "organization", "department name", "unit name", "contact person", "contact", "phone", "email", "address", "prepared by"],
+      "unit_nonadditive": ["percent", "per cent", "percentage", "percentage points", "USD/person", "GBP/person", "USD/item"],
+      "public_hint": ["appropriation", "budget", "actual", "actuals", "outturn", "forecast", "revenue", "income", "expenditure", "expense", "cost", "receipts", "outlays", "amount", "quantity", "headcount", "total", "subtotal", "balance", "year-to-date", "year to date", "YTD", "cumulative", "rate", "ratio", "percent", "percentage", "weighted", "arithmetic mean", "simple average", "average", "unit price", "per capita", "code", "identifier", "account", "unit", "period", "fiscal year"]
+    }
+  },
+  "shared": {"ratio": ["%"], "unit_nonadditive": ["%"], "negative_prefix": ["△", "▲"]},
+  "unit_aliases": {
+    "新台幣元": "新臺幣元",
+    "新台幣千元": "新臺幣千元",
+    "新台幣萬元": "新臺幣萬元",
+    "新台幣億元": "新臺幣億元",
+    "円": "JPY",
+    "$ million": "$ millions",
+    "£ million": "£ millions"
+  },
+  "policy": {
+    "identifier_digit_lengths": [
+      3,
+      6,
+      9,
+      11,
+      12,
+      15,
+      18
+    ],
+    "neighbor_radius": 3,
+    "numeric_tendency": 0.55,
+    "label_tendency": 0.5,
+    "single_zero_label_limit": 0.65,
+    "decisions": [
+      {
+        "when": "identifier",
+        "action": "label"
+      },
+      {
+        "when": "incompatible_measure",
+        "action": "review"
+      },
+      {
+        "when": "arithmetic_mean",
+        "action": "average"
+      },
+      {
+        "when": "declared_additive",
+        "action": "sum"
+      },
+      {
+        "when": "otherwise",
+        "action": "infer"
+      }
+    ],
+    "model_fallback": [
+      "label",
+      "review"
+    ]
+  }
+}

@@ -3,6 +3,7 @@ set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 out_dir="${XLSONE_GOLDEN_OUT:-${root}/tmp/golden}"
+cpp_build_dir="${out_dir}/cpp-build"
 mkdir -p "${out_dir}"
 
 inputs=("$@")
@@ -18,10 +19,12 @@ if [ "${#inputs[@]}" -eq 0 ]; then
   exit 2
 fi
 
-"${root}/cpp/scripts/build.sh" dev
+cmake --preset dev -S "${root}/cpp" -B "${cpp_build_dir}"
+cmake --build "${cpp_build_dir}"
+ctest --test-dir "${cpp_build_dir}" --output-on-failure
 export CLANG_MODULE_CACHE_PATH="${out_dir}/swift-module-cache"
 swift build --package-path "${root}" --scratch-path "${out_dir}/swift-build" --product xlsOneSnapshot
 swift_tool="${out_dir}/swift-build/debug/xlsOneSnapshot"
 "${swift_tool}" --output "${out_dir}/swift.json" "${inputs[@]}"
-"${root}/cpp/build/tools/xlsone_snapshot" --output "${out_dir}/cpp.json" "${inputs[@]}"
+"${cpp_build_dir}/tools/xlsone_snapshot" --output "${out_dir}/cpp.json" "${inputs[@]}"
 python3 "${root}/cpp/scripts/compare_snapshots.py" "${out_dir}/swift.json" "${out_dir}/cpp.json"

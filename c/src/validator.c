@@ -249,11 +249,53 @@ static int collect_ordered_sheet_names(
     return 1;
 }
 
+static size_t header_row(const xls_sheet *sheet)
+{
+    for (size_t row = 0; row < sheet->row_count; ++row) {
+        for (size_t col = 0; col < sheet->column_count; ++col) {
+            const xls_cell *cell = xls_sheet_cell_const(sheet, row, col);
+            if (cell->flags & XLS_CELL_HAS_NUMERIC_VALUE) return row ? row-1 : 0;
+        }
+    }
+    return 0;
+}
+
+static int headers_equal(const xls_sheet *left, const xls_sheet *right)
+{
+    if (left->merged_range_count != right->merged_range_count) return 0;
+    for (size_t i = 0; i < left->merged_range_count; ++i) {
+        const xls_cell_range *a = &left->merged_ranges[i];
+        int found = 0;
+        for (size_t j = 0; j < right->merged_range_count; ++j) {
+            const xls_cell_range *b = &right->merged_ranges[j];
+            if (a->first_row == b->first_row && a->first_column == b->first_column
+                && a->last_row == b->last_row && a->last_column == b->last_column) {
+                found = 1;
+                break;
+            }
+        }
+        if (!found) return 0;
+    }
+    size_t left_row = header_row(left), right_row = header_row(right);
+    if (left_row != right_row) return 0;
+    size_t columns = xls_sheet_effective_column_count(left);
+    for (size_t col = 0; col < columns; ++col) {
+        const xls_cell *a = xls_sheet_cell_const(left, left_row, col);
+        const xls_cell *b = xls_sheet_cell_const(right, right_row, col);
+        if (!a || !b) return 0;
+        if ((a->flags & XLS_CELL_HAS_NUMERIC_VALUE) || (b->flags & XLS_CELL_HAS_NUMERIC_VALUE)) continue;
+        if (strcmp(a->value ? a->value : "", b->value ? b->value : "")) return 0;
+    }
+    return 1;
+}
+
 static sheet_dimensions dominant_dimensions(
     const xls_workbook *workbooks,
     const size_t *candidate_indexes,
     size_t candidate_count,
-    const char *sheet_name
+    const char *sheet_name,
+    size_t *matching_count,
+    size_t *reference_index
 )
 {
     dimension_vote *votes = (dimension_vote *)calloc(
@@ -264,6 +306,7 @@ static sheet_dimensions dominant_dimensions(
     size_t best = 0;
     sheet_dimensions result;
     memset(&result, 0, sizeof(result));
+    *matching_count = 0;
     if (votes == NULL) {
         return result;
     }
@@ -274,7 +317,8 @@ static sheet_dimensions dominant_dimensions(
         sheet_dimensions dimensions = effective_dimensions(sheet);
         size_t vote;
         for (vote = 0; vote < vote_count; ++vote) {
-            if (dimensions_equal(votes[vote].dimensions, dimensions)) {
+            if (dimensions_equal(votes[vote].dimensions, dimensions)
+                && headers_equal(sheet, xls_workbook_find_sheet(&workbooks[votes[vote].first_workbook_index], sheet_name))) {
                 ++votes[vote].count;
                 break;
             }
@@ -303,6 +347,8 @@ static sheet_dimensions dominant_dimensions(
     }
     if (vote_count > 0) {
         result = votes[best].dimensions;
+        *matching_count = votes[best].count;
+        *reference_index = votes[best].first_workbook_index;
     }
     free(votes);
     return result;
@@ -417,8 +463,9 @@ int xls_validate_workbooks(
             }
             continue;
         }
+        size_t matching_count = 0, reference_index = 0;
         dominant = dominant_dimensions(
-            workbooks, candidate_indexes, candidate_count, sheet_name
+            workbooks, candidate_indexes, candidate_count, sheet_name, &matching_count, &reference_index
         );
         for (candidate = 0; candidate < candidate_count; ++candidate) {
             size_t workbook_index = candidate_indexes[candidate];
@@ -426,16 +473,31 @@ int xls_validate_workbooks(
                 &workbooks[workbook_index], sheet_name
             );
             sheet_dimensions dimensions = effective_dimensions(sheet);
-            if (dimensions_equal(dimensions, dominant)) {
+            if (matching_count <= candidate_count / 2) {
+                char message[256];
+                (void)snprintf(message, sizeof(message),
+                    "多个结构版本且无过半一致来源（当前 %zu 行 / %zu 列），本表暂停汇总", dimensions.rows, dimensions.columns);
+                if (!add_issue(report, XLS_ISSUE_LAYOUT_MISMATCH, workbook_index,
+                    workbooks[workbook_index].filename, sheet_name, message, error)) goto failure;
+                all_dimensions_match = 0;
+                continue;
+            }
+            int matching_headers = headers_equal(sheet, xls_workbook_find_sheet(&workbooks[reference_index], sheet_name));
+            if (dimensions_equal(dimensions, dominant) && matching_headers) {
                 continue;
             }
             all_dimensions_match = 0;
+            if (dimensions_equal(dimensions, dominant) && !matching_headers) {
+                if (!add_issue(report, XLS_ISSUE_LAYOUT_MISMATCH, workbook_index,
+                    workbooks[workbook_index].filename, sheet_name,
+                    "表头内容或字段位置与参考结构不一致", error)) goto failure;
+            }
             if (dimensions.rows != dominant.rows) {
                 char message[512];
                 (void)snprintf(
                     message,
                     sizeof(message),
-                    "工作表“%s”有效行数不一致（多数文件为 %zu 行，当前文件为 %zu 行）",
+                    "工作表“%s”有效行数不一致（参考尺寸为 %zu 行，当前文件为 %zu 行）",
                     sheet_name,
                     dominant.rows,
                     dimensions.rows
@@ -457,7 +519,7 @@ int xls_validate_workbooks(
                 (void)snprintf(
                     message,
                     sizeof(message),
-                    "工作表“%s”有效列数不一致（多数文件为 %zu 列，当前文件为 %zu 列）",
+                    "工作表“%s”有效列数不一致（参考尺寸为 %zu 列，当前文件为 %zu 列）",
                     sheet_name,
                     dominant.columns,
                     dimensions.columns
@@ -475,7 +537,7 @@ int xls_validate_workbooks(
                 }
             }
         }
-        if (all_dimensions_match) {
+        if (all_dimensions_match || matching_count > candidate_count / 2) {
             if (!string_list_append(
                 &report->common_sheet_names,
                 &report->common_sheet_count,
@@ -501,6 +563,16 @@ int xls_validate_workbooks(
             report->common_sheet_names,
             report->common_sheet_count
         );
+        for (size_t candidate = 0; candidate < candidate_count; ++candidate) {
+            size_t workbook = candidate_indexes[candidate];
+            int compatible = 1;
+            for (size_t issue = 0; issue < report->issue_count; ++issue) {
+                const xls_validation_issue *item = &report->issues[issue];
+                if (item->workbook_index == workbook && string_list_contains(
+                    report->common_sheet_names, report->common_sheet_count, item->sheet_name)) compatible = 0;
+            }
+            if (compatible) { template_index = workbook; break; }
+        }
         report->readiness = XLS_MERGE_READY;
         report->template_workbook_index = template_index;
         report->has_template_workbook = 1;
@@ -561,4 +633,47 @@ void xls_validation_report_free(xls_validation_report *report)
     free(report->mergeable_workbook_indexes);
     free(report->issues);
     memset(report, 0, sizeof(*report));
+}
+
+int xls_merge_validated_sheet(const xls_workbook *workbooks, size_t workbook_count,
+    const xls_validation_report *report, const char *name,
+    xls_merged_sheet *result, xls_error *error)
+{
+    for (size_t i = 0; i < report->skipped_sheet_count; ++i) {
+        if (strcmp(report->skipped_sheet_names[i], name) == 0) {
+            memset(result, 0, sizeof(*result));
+            result->sheet_name = xls_strdup(name);
+            if (!result->sheet_name) {
+                xls_set_error(error, XLS_ERROR_MEMORY, "记录未汇总工作表时内存不足");
+                return 0;
+            }
+            return 1;
+        }
+    }
+    xls_workbook *included = calloc(workbook_count, sizeof(*included));
+    if (!included) {
+        xls_set_error(error, XLS_ERROR_MEMORY, "筛选工作表来源时内存不足");
+        return 0;
+    }
+    size_t count = 0;
+    for (size_t i = 0; i < workbook_count; ++i) {
+        int eligible = xls_workbook_find_sheet(&workbooks[i], name) != NULL;
+        for (size_t j = 0; j < report->issue_count; ++j) {
+            const xls_validation_issue *issue = &report->issues[j];
+            if (issue->workbook_index == i && strcmp(issue->sheet_name, name) == 0)
+                eligible = 0;
+        }
+        if (eligible) included[count++] = workbooks[i];
+    }
+    int ok = xls_merge_sheet(included, count, name, result, error);
+    if (ok && count) {
+        result->template_filepath = xls_strdup(included[0].filepath);
+        if (!result->template_filepath) {
+            xls_merged_sheet_free(result);
+            xls_set_error(error, XLS_ERROR_MEMORY, "记录工作表模板来源时内存不足");
+            ok = 0;
+        }
+    }
+    free(included);
+    return ok;
 }

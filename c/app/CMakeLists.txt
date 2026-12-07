@@ -1,24 +1,6 @@
 if(TARGET SDL2::SDL2
     OR TARGET SDL2::SDL2-static
     OR TARGET PkgConfig::SDL2)
-    include(FetchContent)
-    if(POLICY CMP0169)
-        cmake_policy(SET CMP0169 OLD)
-    endif()
-    FetchContent_Declare(
-        cjson
-        GIT_REPOSITORY https://github.com/DaveGamble/cJSON.git
-        GIT_TAG acc76239bee01d8e9c858ae2cab296704e52d916
-        GIT_SHALLOW FALSE
-    )
-    FetchContent_GetProperties(cjson)
-    if(NOT cjson_POPULATED)
-        FetchContent_Populate(cjson)
-    endif()
-    add_library(xlsone_cjson STATIC "${cjson_SOURCE_DIR}/cJSON.c")
-    target_include_directories(
-        xlsone_cjson SYSTEM PUBLIC "${cjson_SOURCE_DIR}"
-    )
     add_library(
         xlsone_monocypher
         STATIC
@@ -93,6 +75,7 @@ if(TARGET SDL2::SDL2
         xlsone_app
         PRIVATE
             xlsone_core
+            xlsone_ai_connection
             xlsone_i18n
             xlsone_cjson
             xlsone_monocypher
@@ -233,6 +216,11 @@ if(TARGET SDL2::SDL2
     else()
         set(XLSONE_EULA_TEXT_FILE "${CMAKE_CURRENT_SOURCE_DIR}/../../cpp/packaging/windows/licenses/EULA_zh_CN.txt")
     endif()
+    if(APPLE)
+        install(FILES "${XLSONE_RULES_FILE}" DESTINATION "xlsOne.app/Contents/Resources/rules")
+    else()
+        install(FILES "${XLSONE_RULES_FILE}" DESTINATION "${CMAKE_INSTALL_DATADIR}/xlsone/rules")
+    endif()
     if(NOT APPLE)
         install(
             FILES
@@ -250,6 +238,7 @@ if(TARGET SDL2::SDL2
                 "${CMAKE_CURRENT_SOURCE_DIR}/../licenses/EXPAT-LICENSE.txt"
                 "${CMAKE_CURRENT_SOURCE_DIR}/../licenses/MONOCYPHER-LICENSE.txt"
                 "${CMAKE_CURRENT_SOURCE_DIR}/../licenses/ZLIB-LICENSE.txt"
+                "${CMAKE_CURRENT_SOURCE_DIR}/../licenses/CURL-LICENSE.txt"
                 "${CMAKE_CURRENT_SOURCE_DIR}/../THIRD_PARTY_NOTICES.md"
             DESTINATION licenses
         )
@@ -288,6 +277,7 @@ if(TARGET SDL2::SDL2
                 "${CMAKE_CURRENT_SOURCE_DIR}/../licenses/EXPAT-LICENSE.txt"
                 "${CMAKE_CURRENT_SOURCE_DIR}/../licenses/MONOCYPHER-LICENSE.txt"
                 "${CMAKE_CURRENT_SOURCE_DIR}/../licenses/ZLIB-LICENSE.txt"
+                "${CMAKE_CURRENT_SOURCE_DIR}/../licenses/CURL-LICENSE.txt"
             DESTINATION "xlsOne.app/Contents/Resources/licenses"
         )
         if(XLSONE_SDL_LICENSE AND EXISTS "${XLSONE_SDL_LICENSE}")
@@ -317,6 +307,25 @@ if(TARGET SDL2::SDL2
         if(XLSONE_SDL_PREFIX)
             set(XLSONE_BUNDLE_SEARCH_DIRS "${XLSONE_SDL_PREFIX}/lib")
         endif()
+        # sdl2-compat loads SDL3 with dlopen; binary dependency scanners cannot
+        # discover it. Bundle the runtime and license when this SDL2 is used.
+        set(XLSONE_BUNDLE_EXTRA_RUNTIME "")
+        if(EXISTS "${XLSONE_SDL_PREFIX}/lib/libSDL2.dylib")
+            file(STRINGS "${XLSONE_SDL_PREFIX}/lib/libSDL2.dylib"
+                XLSONE_SDL_COMPAT_MARKER LIMIT_COUNT 1 REGEX "SDL2COMPAT_NO_UNLOAD")
+            if(XLSONE_SDL_COMPAT_MARKER)
+                find_library(XLSONE_SDL3_RUNTIME NAMES SDL3 REQUIRED)
+                get_filename_component(XLSONE_SDL3_REAL "${XLSONE_SDL3_RUNTIME}" REALPATH)
+                get_filename_component(XLSONE_SDL3_LIB_DIR "${XLSONE_SDL3_REAL}" DIRECTORY)
+                get_filename_component(XLSONE_SDL3_ROOT "${XLSONE_SDL3_LIB_DIR}" DIRECTORY)
+                install(FILES "${XLSONE_SDL3_REAL}"
+                    DESTINATION "xlsOne.app/Contents/Frameworks" RENAME libSDL3.dylib)
+                install(FILES "${XLSONE_SDL3_ROOT}/LICENSE.txt"
+                    DESTINATION "xlsOne.app/Contents/Resources/licenses" RENAME SDL3-LICENSE.txt)
+                set(XLSONE_BUNDLE_EXTRA_RUNTIME
+                    "\${CMAKE_INSTALL_PREFIX}/xlsOne.app/Contents/Frameworks/libSDL3.dylib")
+            endif()
+        endif()
         install(CODE "
             include(BundleUtilities)
             get_filename_component(
@@ -326,9 +335,10 @@ if(TARGET SDL2::SDL2
             )
             fixup_bundle(
                 \"\${XLSONE_INSTALLED_BUNDLE}\"
-                \"\"
+                \"${XLSONE_BUNDLE_EXTRA_RUNTIME}\"
                 \"${XLSONE_BUNDLE_SEARCH_DIRS}\"
             )
+            include(\"${CMAKE_CURRENT_SOURCE_DIR}/../cmake/macos_bundle_minimum.cmake\")
             execute_process(
                 COMMAND codesign
                     --force

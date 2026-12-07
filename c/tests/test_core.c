@@ -42,7 +42,14 @@ static void test_parse_numbers(void)
     check_close(value, 1000.5);
     CHECK(xls_parse_number("1.234,56", &value));
     check_close(value, 1234.56);
-    CHECK(!xls_parse_number("201", &value));
+    CHECK(xls_parse_number("201", &value));
+    check_close(value, 201.0);
+    CHECK(!xls_parse_number("001", &value));
+    CHECK(!xls_parse_number("1,2,3", &value));
+    CHECK(xls_parse_number("（１，２３４．５０）", &value));
+    check_close(value, -1234.5);
+    CHECK(xls_parse_number("△1,234", &value));
+    check_close(value, -1234.0);
     CHECK(!xls_parse_number("abc", &value));
     CHECK(xls_parse_number("(100.50)", &value));
     check_close(value, -100.5);
@@ -224,7 +231,8 @@ static void test_multilingual_neighbor_semantics(void)
     } cases[] = {
         {"日本語", "売上高", "売上番号"},
         {"繁體中文", "營業總額", "客戶編號"},
-        {"English", "Total amount", "Customer ID"}
+        {"English", "Total amount", "Customer ID"},
+        {"English", "Paid amount", "Customer ID"}
     };
     size_t case_index;
     for (case_index = 0u;
@@ -746,9 +754,9 @@ static void test_validation_rejects_dimension_mismatch(void)
         }
     }
     CHECK(xls_validate_workbooks(workbooks, 3, &report, &error));
-    CHECK(report.readiness == XLS_MERGE_BLOCKED);
-    CHECK(report.common_sheet_count == 0);
-    CHECK(report.skipped_sheet_count == 1);
+    CHECK(report.readiness == XLS_MERGE_READY);
+    CHECK(report.common_sheet_count == 1);
+    CHECK(report.skipped_sheet_count == 0);
     CHECK(report.issue_count == 1);
     if (report.issue_count == 1) {
         CHECK(report.issues[0].code == XLS_ISSUE_ROW_COUNT_MISMATCH);

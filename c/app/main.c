@@ -1,4 +1,6 @@
 #include "xlsone/xlsone.h"
+#include "../src/field_rules.h"
+#include "../src/rules.h"
 #include "distribution.h"
 #include "drop_paths.h"
 #include "i18n.h"
@@ -8,6 +10,7 @@
 #include "sheet_tabs.h"
 #include "source_list.h"
 #include "update_checker.h"
+#include "ai_ui_state.h"
 
 #include <SDL.h>
 #include "cJSON.h"
@@ -48,7 +51,10 @@ typedef enum app_dialog {
     APP_DIALOG_LICENSE,
     APP_DIALOG_RULES,
     APP_DIALOG_NOTICE,
-    APP_DIALOG_UPDATE
+    APP_DIALOG_UPDATE,
+    APP_DIALOG_AI,
+    APP_DIALOG_PLAN,
+    APP_DIALOG_VALIDATION
 } app_dialog;
 
 typedef enum app_drop_feedback {
@@ -76,6 +82,9 @@ typedef struct app_update_thread_context {
 } app_update_thread_context;
 
 typedef struct app_state {
+    app_ai_state ai;
+    xls_workbook *excluded_workbooks;
+    size_t excluded_count;
     xls_workbook *workbooks;
     size_t workbook_count;
     xls_validation_report validation;
@@ -88,6 +97,9 @@ typedef struct app_state {
     int has_selection;
     size_t first_visible_row;
     size_t first_visible_column;
+    int reveal_grid_column;
+    int grid_scroll_dragging;
+    float grid_scroll_anchor;
     int sources_expanded;
     double source_scroll_offset;
     double source_scroll_maximum;
@@ -134,6 +146,7 @@ typedef struct app_state {
     size_t last_override_row;
     size_t last_override_column;
     xls_cell_kind last_override_kind;
+    unsigned int last_override_pending, last_override_manual;
     xls_license_manager license;
     char status[512];
 } app_state;
@@ -148,10 +161,18 @@ typedef struct ui_fonts {
 #define UI_MENU_HEIGHT 26.0f
 #define UI_TOOLBAR_TOP UI_MENU_HEIGHT
 #define UI_TOOLBAR_BOTTOM (UI_MENU_HEIGHT + 40.0f)
-#define UI_SHEET_BOTTOM (UI_TOOLBAR_BOTTOM + 78.0f)
+#define UI_SHEET_BOTTOM (UI_TOOLBAR_BOTTOM + 62.0f)
 #define UI_SOURCE_ROW_HEIGHT 56.0
+#define UI_PLAN_PANEL_HEIGHT 260.0f
 
 static int ui_input_blocked = 0;
+static void app_export(app_state *app);
+static void app_ai_show(app_state *app);
+static void app_plan_show(app_state *app);
+static void app_validation_show(app_state *app);
+static int app_ai_input(app_state *app, const SDL_Event *event);
+static void app_ai_undo_exclusion(app_state *app);
+static void app_ai_exclude(app_state *app, const char *path);
 
 static float app_body_font_size(void)
 {
@@ -380,6 +401,8 @@ static void app_free_results(app_state *app)
     app->has_selection = 0;
     app->first_visible_row = 0;
     app->first_visible_column = 0;
+    app->reveal_grid_column = 0;
+    app->grid_scroll_dragging = 0;
     app->source_scroll_offset = 0.0;
     app->source_scroll_maximum = 0.0;
     app->source_scroll_viewport_height = 0.0;
@@ -420,6 +443,7 @@ static xls_cell_kind app_kind_from_rule(const char *text)
     if (text != NULL && strcmp(text, "sum") == 0) {
         return XLS_CELL_SUM;
     }
+    if (text != NULL && strcmp(text, "average") == 0) return XLS_CELL_AVERAGE;
     if (text != NULL && strcmp(text, "mixed") == 0) {
         return XLS_CELL_MIXED;
     }
@@ -544,10 +568,15 @@ static size_t app_apply_saved_rules(app_state *app)
     return applied;
 }
 
+#include "ai_logic.inc"
+
 static void app_clear(app_state *app)
 {
     size_t index;
+    app_ai_before_workspace(app);
     app_free_results(app);
+    for (index = 0; index < app->excluded_count; ++index) xls_workbook_free(&app->excluded_workbooks[index]);
+    free(app->excluded_workbooks); app->excluded_workbooks = NULL; app->excluded_count = 0;
     for (index = 0; index < app->workbook_count; ++index) {
         xls_workbook_free(&app->workbooks[index]);
     }
@@ -557,11 +586,12 @@ static void app_clear(app_state *app)
     app_set_status(app, "已清空。可拖入或打开多个 Excel 工作簿。");
 }
 
-static int app_recompute(app_state *app)
+static int app_recompute_base(app_state *app)
 {
     xls_error error;
     size_t index;
     size_t applied_rules;
+    app_ai_before_workspace(app);
     app_free_results(app);
     if (app->workbook_count == 0) {
         return 1;
@@ -575,16 +605,8 @@ static int app_recompute(app_state *app)
         app_set_status(app, error.message);
         return 0;
     }
-    if (app->validation.readiness != XLS_MERGE_READY) {
-        app_set_status(
-            app,
-            app->validation.issue_count > 0
-                ? app->validation.issues[0].message
-                : "没有结构一致、可合并的工作表。"
-        );
-        return 1;
-    }
-    app->merged_sheet_count = app->validation.common_sheet_count;
+    app->merged_sheet_count = app->validation.common_sheet_count + app->validation.skipped_sheet_count;
+    if (!app->merged_sheet_count) return 1;
     app->merged_sheets = (xls_merged_sheet *)calloc(
         app->merged_sheet_count, sizeof(*app->merged_sheets)
     );
@@ -594,10 +616,14 @@ static int app_recompute(app_state *app)
         return 0;
     }
     for (index = 0; index < app->merged_sheet_count; ++index) {
-        if (!xls_merge_sheet(
+        const char *name = index < app->validation.common_sheet_count
+            ? app->validation.common_sheet_names[index]
+            : app->validation.skipped_sheet_names[index-app->validation.common_sheet_count];
+        if (!xls_merge_validated_sheet(
             app->workbooks,
             app->workbook_count,
-            app->validation.common_sheet_names[index],
+            &app->validation,
+            name,
             &app->merged_sheets[index],
             &error
         )) {
@@ -605,7 +631,14 @@ static int app_recompute(app_state *app)
             return 0;
         }
     }
-    applied_rules = app_apply_saved_rules(app);
+    applied_rules = 0;
+    app_ai_workspace(app);
+    if (app->validation.issue_count) {
+        (void)snprintf(app->status, sizeof(app->status),
+            "已汇总 %zu 张工作表，%zu 张未汇总；请查看异常明细，导出将附异常说明。",
+            app->validation.common_sheet_count, app->validation.skipped_sheet_count);
+        return 1;
+    }
     if (applied_rules > 0u) {
         (void)snprintf(
             app->status,
@@ -625,6 +658,45 @@ static int app_recompute(app_state *app)
         );
     }
     return 1;
+}
+
+static int app_recompute(app_state *app)
+{
+    app_ai_batch_snapshot previous = app_ai_batch_capture(app);
+    int ok = app_recompute_base(app);
+    if (ok) app_ai_batch_restore(app, &previous);
+    app_ai_batch_free(&previous);
+    return ok;
+}
+
+static void app_ai_exclude(app_state *app, const char *path)
+{
+    size_t index;
+    for (index = 0; index < app->workbook_count; ++index)
+        if (app->workbooks[index].filepath && path && !strcmp(app->workbooks[index].filepath, path)) break;
+    if (index == app->workbook_count) return;
+    xls_workbook *next = realloc(app->excluded_workbooks, (app->excluded_count + 1) * sizeof(*next));
+    if (!next) return;
+    app->excluded_workbooks = next;
+    next[app->excluded_count++] = app->workbooks[index];
+    memmove(app->workbooks + index, app->workbooks + index + 1, (app->workbook_count - index - 1) * sizeof(*app->workbooks));
+    app->workbook_count--;
+    (void)app_recompute(app);
+    app_set_status(app, "已排除该文件的全部工作表，仅本批次有效；可在 AI 辅助中撤销。");
+}
+static void app_ai_undo_exclusion(app_state *app)
+{
+    if (!app->excluded_count) return;
+    xls_workbook *last = &app->excluded_workbooks[app->excluded_count - 1];
+    for (size_t i = 0; i < app->workbook_count; ++i)
+        if (app->workbooks[i].filepath && last->filepath && !strcmp(app->workbooks[i].filepath, last->filepath)) { app_set_status(app, "该文件已重新导入，无需撤销排除。"); return; }
+    xls_workbook *next = realloc(app->workbooks, (app->workbook_count + 1) * sizeof(*next));
+    if (!next) return;
+    app->workbooks = next;
+    next[app->workbook_count++] = *last;
+    memset(last, 0, sizeof(*last)); app->excluded_count--;
+    (void)app_recompute(app);
+    app_set_status(app, "已恢复最近排除的文件，并重新汇总全部工作表。");
 }
 
 static int app_has_path(const app_state *app, const char *path)
@@ -866,13 +938,17 @@ static void app_export(app_state *app)
     char *path = NULL;
     xls_error error;
     int ok;
-    if (app->merged_sheet_count == 0
+    if (app->validation.common_sheet_count == 0
         || !app->validation.has_template_workbook) {
-        app_set_status(app, "当前没有可导出的汇总结果。");
+        app_set_interaction_feedback(app, "当前没有可导出的汇总结果。");
         return;
     }
+    if (!app_ai_export_ready(app)) return;
     if (!xls_platform_save_file(&path)) {
         return;
+    }
+    if (path_has_suffix(path, ".csv") && !app->merged_sheets[app->selected_sheet].row_count) {
+        app_set_interaction_feedback(app, "当前表未汇总，请选择正常表导出 CSV。"); free(path); return;
     }
     if (path_has_suffix(path, ".csv")) {
         ok = xls_export_csv(
@@ -882,24 +958,28 @@ static void app_export(app_state *app)
             &error
         );
     } else {
-        ok = xls_export_xlsx(
+        ok = xls_export_xlsx_report(
             app->workbooks[app->validation.template_workbook_index].filepath,
             app->merged_sheets,
             app->merged_sheet_count,
+            &app->validation,
             path,
             app_license_watermark(&app->license),
             &error
         );
     }
     if (ok) {
-        (void)snprintf(
-            app->status,
-            sizeof(app->status),
-            app_tr("导出完成：%s"),
-            path
-        );
+        if(app->validation.issue_count) {
+            (void)snprintf(app->status, sizeof(app->status),
+                path_has_suffix(path, ".csv") ? "已导出当前表 CSV；本批仍有 %zu 张未汇总，请查看异常明细。" :
+                "已导出正常汇总表，%zu 张未汇总；Excel 已附异常说明。",
+                app->validation.skipped_sheet_count);
+        } else {
+            (void)snprintf(app->status, sizeof(app->status), app_tr("导出完成：%s"), path);
+        }
+        app->interaction_feedback_until = SDL_GetTicks64() + 5000u;
     } else {
-        app_set_status(app, error.message);
+        app_set_interaction_feedback(app, error.message);
     }
     free(path);
 }
@@ -920,10 +1000,18 @@ static void app_set_selected_kind(app_state *app, xls_cell_kind kind)
         app_set_status(app, "没有选中的汇总单元格。");
         return;
     }
+    const char *issue = xls_merged_cell_operation_issue(cell, kind);
+    if (issue) {
+        app_set_interaction_feedback(app, issue);
+        return;
+    }
+    app_ai_edit(app);
     app->last_override_sheet = app->selected_sheet;
     app->last_override_row = app->selected_row;
     app->last_override_column = app->selected_column;
     app->last_override_kind = cell->kind;
+    app->last_override_pending = cell->requires_review;
+    app->last_override_manual = cell->is_manual;
     app->has_last_override = 1;
     if (!xls_merged_cell_set_kind(cell, kind, &error)) {
         app->has_last_override = 0;
@@ -933,7 +1021,10 @@ static void app_set_selected_kind(app_state *app, xls_cell_kind kind)
         );
         return;
     }
-    app_set_status(app, "已修正当前单元格类型；导出时会使用修正后的值。");
+    cell->is_manual = 1;
+    app_ai_forget_cell_undo(app, app->selected_sheet,
+        app->selected_row * app->merged_sheets[app->selected_sheet].column_count + app->selected_column);
+    app_set_interaction_feedback(app, "已修正当前单元格类型；导出时会使用修正后的值。");
 }
 
 static void app_restore_selected_kind(app_state *app)
@@ -952,10 +1043,13 @@ static void app_restore_selected_kind(app_state *app)
         app_set_status(app, "没有选中的汇总单元格。");
         return;
     }
+    app_ai_edit(app);
     app->last_override_sheet = app->selected_sheet;
     app->last_override_row = app->selected_row;
     app->last_override_column = app->selected_column;
     app->last_override_kind = cell->kind;
+    app->last_override_pending = cell->requires_review;
+    app->last_override_manual = cell->is_manual;
     app->has_last_override = 1;
     if (!xls_merged_cell_restore_automatic(cell, &error)) {
         app->has_last_override = 0;
@@ -965,11 +1059,15 @@ static void app_restore_selected_kind(app_state *app)
         );
         return;
     }
-    app_set_status(app, "已恢复当前单元格的自动识别结果。");
+    cell->is_manual = 0;
+    app_ai_forget_cell_undo(app, app->selected_sheet,
+        app->selected_row * app->merged_sheets[app->selected_sheet].column_count + app->selected_column);
+    app_set_interaction_feedback(app, "已恢复当前单元格的自动识别结果。");
 }
 
 static void app_clear_overrides(app_state *app)
 {
+    app_ai_edit(app);
     size_t sheet_index;
     size_t cell_index;
     xls_error error;
@@ -978,18 +1076,18 @@ static void app_clear_overrides(app_state *app)
         for (cell_index = 0;
              cell_index < sheet->row_count * sheet->column_count;
              ++cell_index) {
-            if (sheet->cells[cell_index].is_overridden != 0u
-                && !xls_merged_cell_restore_automatic(
-                    &sheet->cells[cell_index],
-                    &error
-                )) {
-                app_set_status(app, error.message);
+            xls_merged_cell *cell = &sheet->cells[cell_index];
+            if (!cell->is_overridden && !cell->is_manual) continue;
+            if (!xls_merged_cell_restore_automatic(cell, &error)) {
+                app_set_interaction_feedback(app, error.message);
                 return;
             }
+            cell->is_manual = 0;
+            app_ai_forget_cell_undo(app, sheet_index, cell_index);
         }
     }
     app->has_last_override = 0;
-    app_set_status(app, "已清除全部手动修正。");
+    app_set_interaction_feedback(app, "已恢复修改过的汇总方式。");
 }
 
 static void app_undo_last_override(app_state *app)
@@ -1006,6 +1104,7 @@ static void app_undo_last_override(app_state *app)
         app->last_override_row,
         app->last_override_column
     );
+    app_ai_edit(app);
     if (cell == NULL
         || !xls_merged_cell_set_kind(
             cell, app->last_override_kind, &error
@@ -1016,13 +1115,15 @@ static void app_undo_last_override(app_state *app)
         );
         return;
     }
+    cell->requires_review = app->last_override_pending;
+    cell->is_manual = app->last_override_manual;
     app->selected_sheet = app->last_override_sheet;
     app->first_visible_sheet = app->selected_sheet;
     app->selected_row = app->last_override_row;
     app->selected_column = app->last_override_column;
     app->has_selection = 1;
     app->has_last_override = 0;
-    app_set_status(app, "已撤销上一次修正。");
+    app_set_interaction_feedback(app, "已撤销上一次修正。");
 }
 
 static size_t app_override_count(const app_state *app)
@@ -1037,7 +1138,7 @@ static size_t app_override_count(const app_state *app)
         for (cell_index = 0u;
              cell_index < sheet->row_count * sheet->column_count;
              ++cell_index) {
-            if (sheet->cells[cell_index].is_overridden != 0u) {
+            if (sheet->cells[cell_index].is_overridden || sheet->cells[cell_index].is_manual) {
                 ++count;
             }
         }
@@ -1088,124 +1189,7 @@ static void app_show_rules(app_state *app)
 
 static void app_save_rules(app_state *app)
 {
-    char *existing_json = NULL;
-    const char *parse_end = NULL;
-    cJSON *root = NULL;
-    cJSON *schemas;
-    cJSON *schema;
-    cJSON *overrides;
-    char *json;
-    char signature[17];
-    size_t sheet_index;
-    if (app_override_count(app) == 0u) {
-        app_show_notice(
-            app,
-            "保存当前修正规则",
-            "当前没有可保存的手动修正。",
-            0
-        );
-        return;
-    }
-    if (xls_platform_read_rules(&existing_json)) {
-        root = cJSON_ParseWithLengthOpts(
-            existing_json,
-            strlen(existing_json) + 1u,
-            &parse_end,
-            1
-        );
-        free(existing_json);
-    }
-    if (!cJSON_IsObject(root)) {
-        cJSON_Delete(root);
-        root = cJSON_CreateObject();
-        if (root != NULL) {
-            cJSON_AddNumberToObject(root, "version", 1);
-        }
-    }
-    schemas = root == NULL
-        ? NULL
-        : cJSON_GetObjectItemCaseSensitive(root, "schemas");
-    if (!cJSON_IsArray(schemas) && root != NULL) {
-        cJSON_DeleteItemFromObjectCaseSensitive(root, "schemas");
-        schemas = cJSON_AddArrayToObject(root, "schemas");
-    }
-    app_rule_signature(app, signature);
-    schema = app_find_rule_schema(root, signature);
-    if (schema == NULL && schemas != NULL) {
-        schema = cJSON_CreateObject();
-        if (schema != NULL) {
-            cJSON_AddStringToObject(schema, "signature", signature);
-            cJSON_AddStringToObject(
-                schema,
-                "name",
-                app->merged_sheet_count > 0u
-                    && app->merged_sheets[0].sheet_name != NULL
-                    ? app->merged_sheets[0].sheet_name
-                    : "当前工作区"
-            );
-            cJSON_AddItemToArray(schemas, schema);
-        }
-    }
-    if (root == NULL || schemas == NULL || schema == NULL) {
-        cJSON_Delete(root);
-        app_show_notice(app, "保存失败", "内存不足，无法生成修正规则。", 1);
-        return;
-    }
-    cJSON_DeleteItemFromObjectCaseSensitive(schema, "updated_at");
-    cJSON_AddNumberToObject(schema, "updated_at", (double)time(NULL));
-    cJSON_DeleteItemFromObjectCaseSensitive(schema, "overrides");
-    overrides = cJSON_AddArrayToObject(schema, "overrides");
-    if (overrides == NULL) {
-        cJSON_Delete(root);
-        app_show_notice(app, "保存失败", "内存不足，无法生成修正规则。", 1);
-        return;
-    }
-    for (sheet_index = 0u;
-         sheet_index < app->merged_sheet_count;
-         ++sheet_index) {
-        const xls_merged_sheet *sheet = &app->merged_sheets[sheet_index];
-        size_t row;
-        for (row = 0u; row < sheet->row_count; ++row) {
-            size_t column;
-            for (column = 0u; column < sheet->column_count; ++column) {
-                const xls_merged_cell *cell = xls_merged_sheet_cell(
-                    sheet, row, column
-                );
-                cJSON *item;
-                if (cell == NULL || cell->is_overridden == 0u) {
-                    continue;
-                }
-                item = cJSON_CreateObject();
-                if (item == NULL) {
-                    continue;
-                }
-                cJSON_AddStringToObject(
-                    item,
-                    "sheetName",
-                    sheet->sheet_name == NULL ? "" : sheet->sheet_name
-                );
-                cJSON_AddNumberToObject(item, "row", (double)row);
-                cJSON_AddNumberToObject(item, "column", (double)column);
-                cJSON_AddStringToObject(
-                    item, "type", xls_cell_kind_name(cell->kind)
-                );
-                cJSON_AddItemToArray(overrides, item);
-            }
-        }
-    }
-    json = cJSON_Print(root);
-    cJSON_Delete(root);
-    if (json == NULL
-        || !xls_platform_write_rules(json)) {
-        cJSON_free(json);
-        app_show_notice(app, "保存失败", "无法保存当前修正规则。", 1);
-        return;
-    }
-    cJSON_free(json);
-    app_set_status(
-        app,
-        "当前修正规则已保存；下次导入同结构工作簿时会自动应用。"
-    );
+    app_ai_show(app);
 }
 
 static int app_update_worker(void *opaque)
@@ -1424,6 +1408,9 @@ typedef enum app_action {
     APP_ACTION_CLEAR_OVERRIDES,
     APP_ACTION_VIEW_RULES,
     APP_ACTION_SAVE_RULES,
+    APP_ACTION_AI_SETTINGS,
+    APP_ACTION_PLAN,
+    APP_ACTION_VALIDATION,
     APP_ACTION_LICENSE,
     APP_ACTION_LANGUAGE_SYSTEM,
     APP_ACTION_LANGUAGE_ENGLISH,
@@ -1856,11 +1843,11 @@ static int ui_draw_button(
     const float text_width = ui_text_width(font, text);
     const float icon_width = icon == UI_ICON_NONE ? 0.0f : 18.0f;
     const float start_x = rect.x + (rect.w - text_width - icon_width) * 0.5f;
-    nk_fill_rect(canvas, rect, primary ? 8.0f : 9.0f, background);
+    nk_fill_rect(canvas, rect, 8.0f, background);
     nk_stroke_rect(
         canvas,
         nk_rect(rect.x + 0.5f, rect.y + 0.5f, rect.w - 1.0f, rect.h - 1.0f),
-        primary ? 8.0f : 9.0f,
+        8.0f,
         1.0f,
         primary ? nk_rgb(81, 145, 255) : UI_BORDER
     );
@@ -1882,6 +1869,18 @@ static int ui_draw_button(
         NK_TEXT_LEFT
     );
     return ui_clicked(context, rect);
+}
+
+static void ui_draw_disabled_button(
+    struct nk_command_buffer *canvas,
+    struct nk_rect rect,
+    const char *text,
+    const struct nk_user_font *font
+)
+{
+    nk_fill_rect(canvas, rect, 8.0f, UI_BG2);
+    nk_stroke_rect(canvas, rect, 8.0f, 1.0f, UI_BORDER_SOFT);
+    ui_draw_text(canvas, rect, text, font, UI_DISABLED, NK_TEXT_CENTERED);
 }
 
 static int ui_draw_utility_button(
@@ -1924,10 +1923,13 @@ static int app_action_enabled(const app_state *app, app_action action)
     case APP_ACTION_CLEAR:
         return app->workbook_count > 0u;
     case APP_ACTION_EXPORT:
-        return app->merged_sheet_count > 0u
-            && app->validation.has_template_workbook != 0u;
+        return app->validation.common_sheet_count > 0u
+            && app->validation.has_template_workbook != 0u
+            && !(app->ai.worker && app->ai.worker->inline_result);
     case APP_ACTION_UNDO:
         return app->has_last_override;
+    case APP_ACTION_PLAN:
+        return app->ai.context.descriptor && !app->ai.worker && !app->ai.context_error;
     case APP_ACTION_CLEAR_OVERRIDES:
     case APP_ACTION_SAVE_RULES:
         return app_override_count(app) > 0u;
@@ -1992,6 +1994,18 @@ static void app_execute_action(app_state *app, app_action action)
         break;
     case APP_ACTION_SAVE_RULES:
         app_save_rules(app);
+        break;
+    case APP_ACTION_AI_SETTINGS:
+        app_ai_show(app);
+        break;
+    case APP_ACTION_PLAN:
+        if(app->ai.candidate && !app->ai.preview)app_ai_invalidate(app, 0);
+        app->ai.remember = 1;
+        app_ai_accept(app);
+        app_set_interaction_feedback(app, app->ai.message);
+        break;
+    case APP_ACTION_VALIDATION:
+        app_validation_show(app);
         break;
     case APP_ACTION_LICENSE:
         app_show_license(app);
@@ -2276,7 +2290,10 @@ static const app_menu_item *app_menu_items(
     };
     static const app_menu_item rule_items[] = {
         {"查看当前修正规则", "Ctrl+,", APP_ACTION_VIEW_RULES, 0},
-        {"保存当前修正规则", "", APP_ACTION_SAVE_RULES, 0}
+        {"保存当前修正规则", "", APP_ACTION_SAVE_RULES, 0},
+        {"记住当前方案", "", APP_ACTION_PLAN, 1},
+        {"汇总异常明细...", "", APP_ACTION_VALIDATION, 0},
+        {"AI 服务配置...", "", APP_ACTION_AI_SETTINGS, 1}
     };
     static const app_menu_item license_items[] = {
         {"激活/导入许可证...", "", APP_ACTION_LICENSE, 0}
@@ -2529,10 +2546,11 @@ static const char *ui_kind_text(xls_cell_kind kind)
     switch (kind) {
     case XLS_CELL_SUM:
         return app_tr("求和");
+    case XLS_CELL_AVERAGE:
+        return app_tr("平均");
     case XLS_CELL_MIXED:
-        return app_tr("混合");
     case XLS_CELL_SINGLE:
-        return app_tr("单值");
+        return app_tr("标签");
     case XLS_CELL_LABEL:
     default:
         return app_tr("标签");
@@ -2676,15 +2694,15 @@ static void render_toolbar(
             : width - 11.0f - license_width;
         license = nk_rect(
             license_x,
-            UI_TOOLBAR_TOP + 11.0f,
+            UI_TOOLBAR_TOP + 7.0f,
             license_width,
-            23.0f
+            32.0f
         );
-        nk_fill_rect(canvas, license, 11.0f, nk_rgba(255, 255, 255, 110));
+        nk_fill_rect(canvas, license, 8.0f, ui_hovered(context, license) ? UI_BG2 : UI_BG1);
         nk_stroke_rect(
             canvas,
             nk_rect(license.x + 0.5f, license.y + 0.5f, license.w - 1.0f, license.h - 1.0f),
-            11.0f,
+            8.0f,
             1.0f,
             license_color
         );
@@ -2701,16 +2719,20 @@ static void render_toolbar(
         }
     }
 
+
     if (has_workspace) {
-        if (ui_draw_button(
+        struct nk_rect export_button = nk_rect(
+            width - 11.0f - export_width,
+            UI_TOOLBAR_TOP + 7.0f,
+            export_width,
+            32.0f
+        );
+        if (!app_action_enabled(app, APP_ACTION_EXPORT)) {
+            ui_draw_disabled_button(canvas, export_button, export_text, fonts->body);
+        } else if (ui_draw_button(
             context,
             canvas,
-            nk_rect(
-                width - 11.0f - export_width,
-                UI_TOOLBAR_TOP + 7.0f,
-                export_width,
-                32.0f
-            ),
+            export_button,
             export_text,
             fonts->body,
             UI_ICON_EXPORT,
@@ -2726,12 +2748,25 @@ typedef struct sheet_tab_width_context {
     const ui_fonts *fonts;
 } sheet_tab_width_context;
 
+static void app_sheet_title(const app_state *app, size_t index, char *title, size_t capacity)
+{
+    const xls_merged_sheet *sheet = &app->merged_sheets[index];
+    if (!sheet->row_count) {
+        (void)snprintf(title, capacity, "%s · 未汇总", sheet->sheet_name);
+    } else if (sheet->source_file_count < app->workbook_count) {
+        (void)snprintf(title, capacity, "%s · 部分 %zu/%zu", sheet->sheet_name,
+            sheet->source_file_count, app->workbook_count);
+    } else {
+        (void)snprintf(title, capacity, "%s", sheet->sheet_name);
+    }
+}
+
 static float sheet_tab_width(size_t tab_index, void *user_data)
 {
     const sheet_tab_width_context *tab_context =
         (const sheet_tab_width_context *)user_data;
-    const char *name =
-        tab_context->app->merged_sheets[tab_index].sheet_name;
+    char name[384];
+    app_sheet_title(tab_context->app, tab_index, name, sizeof(name));
     float tab_width = ui_text_width(
         tab_context->fonts->body, name
     ) + 16.0f;
@@ -2843,7 +2878,7 @@ static void render_sheet_strip(
 
     nk_fill_rect(
         canvas,
-        nk_rect(0.0f, UI_TOOLBAR_BOTTOM, width, 78.0f),
+        nk_rect(0.0f, UI_TOOLBAR_BOTTOM, width, UI_SHEET_BOTTOM - UI_TOOLBAR_BOTTOM),
         0.0f,
         UI_CHROME
     );
@@ -2856,6 +2891,10 @@ static void render_sheet_strip(
         1.0f,
         UI_BORDER
     );
+    char summary[128];
+    (void)snprintf(summary, sizeof(summary), "%zu 份工作簿 · %zu 张汇总表",
+        app->workbook_count, app->validation.common_sheet_count);
+    ui_draw_text_elided(canvas, nk_rect(12, UI_TOOLBAR_BOTTOM + 3, width - 150, 23), summary, fonts->body, UI_MUTED, NK_TEXT_LEFT);
     if (app->merged_sheet_count == 0u || viewport.w <= 0.0f) {
         return;
     }
@@ -2929,7 +2968,8 @@ static void render_sheet_strip(
     x = viewport.x;
     nk_push_scissor(canvas, viewport);
     for (index = app->first_visible_sheet; index < page_end; ++index) {
-        const char *name = app->merged_sheets[index].sheet_name;
+        char name[384];
+        app_sheet_title(app, index, name, sizeof(name));
         const int selected = index == app->selected_sheet;
         float button_width = sheet_tab_width(
             index, &tab_width_context
@@ -2941,30 +2981,15 @@ static void render_sheet_strip(
         button = nk_rect(
             x, UI_TOOLBAR_BOTTOM + 30.0f, button_width, 26.0f
         );
-        nk_fill_rect(
-            canvas,
-            nk_rect(button.x, button.y, button_width, button.h),
-            13.0f,
-            selected ? UI_ACCENT_SOFT : UI_BG2
-        );
-        nk_stroke_rect(
-            canvas,
-            nk_rect(
-                button.x + 0.5f,
-                button.y + 0.5f,
-                button_width - 1.0f,
-                button.h - 1.0f
-            ),
-            13.0f,
-            1.0f,
-            selected ? UI_SUM_BORDER : UI_BORDER
-        );
+        if(selected)nk_stroke_line(canvas, button.x+4, button.y+button.h-1,
+            button.x+button.w-4, button.y+button.h-1, 2, UI_ACCENT);
+        else if(ui_hovered(context, button))nk_fill_rect(canvas, button, 4, UI_BG2);
         ui_draw_text_elided(
             canvas,
             nk_rect(button.x + 8.0f, button.y, button_width - 16.0f, button.h),
             name,
             fonts->body,
-            selected ? UI_TEXT : UI_MUTED,
+            !app->merged_sheets[index].row_count ? UI_WARNING : selected ? UI_TEXT : UI_MUTED,
             NK_TEXT_CENTERED
         );
         if (ui_clicked(
@@ -2975,6 +3000,8 @@ static void render_sheet_strip(
             app->has_selection = 0;
             app->first_visible_row = 0;
             app->first_visible_column = 0;
+            app->reveal_grid_column = 0;
+            app->grid_scroll_dragging = 0;
         }
         x += button_width + 8.0f;
     }
@@ -3196,6 +3223,57 @@ static void render_empty_state(
     (void)height;
 }
 
+static size_t grid_column_for_slot(size_t first, size_t slot)
+{
+    return slot < 2 ? slot : first + slot;
+}
+
+static size_t grid_reveal_offset(size_t first, size_t selected, size_t visible, size_t columns)
+{
+    size_t limit = columns > visible ? columns - visible : 0;
+    if (first > limit) first = limit;
+    if (selected < 2) return first;
+    if (selected < first + 2) first = selected - 2;
+    else if (selected >= first + visible) first = selected - visible + 1;
+    return first > limit ? limit : first;
+}
+
+static void render_grid_horizontal_scroll(struct nk_context *context, struct nk_command_buffer *canvas,
+    app_state *app, struct nk_rect area, size_t visible, size_t columns)
+{
+    size_t maximum = columns - visible;
+    struct nk_rect track = nk_rect(area.x, area.y + 5, area.w, area.h - 10);
+    float thumb_width = track.w * (float)(visible - 2) / (float)(columns - 2);
+    if (thumb_width < 30) thumb_width = 30;
+    float travel = track.w - thumb_width;
+    if (travel <= 0) return;
+    float thumb_x = track.x + travel * (float)app->first_visible_column / (float)maximum;
+    struct nk_rect thumb = nk_rect(thumb_x, area.y, thumb_width, area.h);
+    if (ui_clicked(context, area)) {
+        float mouse = context->input.mouse.pos.x;
+        app->grid_scroll_anchor = mouse >= thumb.x && mouse <= thumb.x + thumb.w
+            ? mouse - thumb.x : thumb.w * 0.5f;
+        app->grid_scroll_dragging = 1;
+    }
+    if (app->grid_scroll_dragging) {
+        if (ui_input_blocked || !nk_input_is_mouse_down(&context->input, NK_BUTTON_LEFT)) {
+            app->grid_scroll_dragging = 0;
+        } else {
+            float fraction = (context->input.mouse.pos.x - app->grid_scroll_anchor - track.x) / travel;
+            if (fraction < 0) fraction = 0;
+            if (fraction > 1) fraction = 1;
+            app->first_visible_column = (size_t)(fraction * (float)maximum + 0.5f);
+            thumb.x = track.x + travel * (float)app->first_visible_column / (float)maximum;
+        }
+    }
+    nk_fill_rect(canvas, area, 0, UI_BG1);
+    nk_fill_rect(canvas, track, 3, UI_BORDER_SOFT);
+    thumb.y = track.y - 1;
+    thumb.h = track.h + 2;
+    nk_fill_rect(canvas, thumb, 4, app->grid_scroll_dragging || ui_hovered(context, area)
+        ? UI_MUTED : UI_DISABLED);
+}
+
 static void render_grid(
     struct nk_context *context,
     struct nk_command_buffer *canvas,
@@ -3217,14 +3295,44 @@ static void render_grid(
         return;
     }
     sheet = &app->merged_sheets[app->selected_sheet];
-    visible_row_count = (size_t)((bounds.h - header_height) / row_height) + 1u;
-    visible_column_count = (size_t)((bounds.w - row_header_width) / column_width) + 1u;
-    if (app->first_visible_row >= sheet->row_count) {
-        app->first_visible_row = sheet->row_count == 0 ? 0 : sheet->row_count - 1;
+    if (!sheet->row_count) {
+        nk_fill_rect(canvas, bounds, 0, UI_BG1);
+        ui_draw_text(canvas, nk_rect(bounds.x+24, bounds.y+28, bounds.w-48, 30),
+            "此工作表未汇总 · 来源结构无法确定", fonts->body, UI_WARNING, NK_TEXT_LEFT);
+        float y = bounds.y+78;
+        ui_draw_text(canvas, nk_rect(bounds.x+24, y, bounds.w-48, 24),
+            "请核对下列来源，修正后刷新。其他工作表可继续汇总。", fonts->body, UI_TEXT, NK_TEXT_LEFT);
+        y += 34;
+        for (size_t i = 0; i < app->workbook_count && y+48 < bounds.y+bounds.h-45; ++i) {
+            const xls_sheet *source = xls_workbook_find_sheet(&app->workbooks[i], sheet->sheet_name);
+            char line[512];
+            (void)snprintf(line, sizeof(line), "%s · %zu 行 / %zu 列%s", app->workbooks[i].filename,
+                xls_sheet_effective_row_count(source), xls_sheet_effective_column_count(source), source ? "" : " · 缺少此表");
+            ui_draw_text_elided(canvas, nk_rect(bounds.x+24, y, bounds.w-48, 24), line, fonts->body, UI_TEXT, NK_TEXT_LEFT);
+            y += 30;
+        }
+        if (ui_draw_button(context, canvas, nk_rect(bounds.x+24, y+10, 150, 30),
+            "查看完整异常明细", fonts->body, UI_ICON_NONE, 0)) app_validation_show(app);
+        return;
     }
-    if (app->first_visible_column >= sheet->column_count) {
-        app->first_visible_column = sheet->column_count == 0 ? 0 : sheet->column_count - 1;
+    visible_column_count = bounds.w > row_header_width
+        ? (size_t)((bounds.w - row_header_width) / column_width) : 0;
+    if (visible_column_count < 3) return;
+    size_t max_first = sheet->column_count > visible_column_count ? sheet->column_count - visible_column_count : 0;
+    if (app->first_visible_column > max_first) app->first_visible_column = max_first;
+    if (app->reveal_grid_column) {
+        app->first_visible_column = grid_reveal_offset(app->first_visible_column,
+            app->selected_column, visible_column_count, sheet->column_count);
+        app->reveal_grid_column = 0;
     }
+    if (max_first) {
+        bounds.h -= 18;
+        struct nk_rect scrollbar = nk_rect(bounds.x+row_header_width+4,
+            bounds.y+bounds.h, bounds.w-row_header_width-8, 18);
+        render_grid_horizontal_scroll(context, canvas, app, scrollbar, visible_column_count, sheet->column_count);
+    } else app->grid_scroll_dragging = 0;
+    visible_row_count = bounds.h > header_height ? (size_t)((bounds.h - header_height) / row_height) + 1u : 0;
+    if (app->first_visible_row >= sheet->row_count) app->first_visible_row = sheet->row_count - 1;
 
     nk_fill_rect(canvas, bounds, 0.0f, UI_BG1);
     nk_push_scissor(canvas, bounds);
@@ -3244,7 +3352,7 @@ static void render_grid(
     for (visible_column = 0;
          visible_column < visible_column_count;
          ++visible_column) {
-        const size_t column = app->first_visible_column + visible_column;
+        const size_t column = grid_column_for_slot(app->first_visible_column, visible_column);
         const float x = bounds.x + row_header_width
             + (float)visible_column * column_width;
         char letters[16];
@@ -3295,7 +3403,7 @@ static void render_grid(
         for (visible_column = 0;
              visible_column < visible_column_count;
              ++visible_column) {
-            const size_t column = app->first_visible_column + visible_column;
+            const size_t column = grid_column_for_slot(app->first_visible_column, visible_column);
             const xls_merged_cell *cell;
             const float x = bounds.x + row_header_width
                 + (float)visible_column * column_width;
@@ -3314,24 +3422,17 @@ static void render_grid(
                 && app->selected_column == column;
             same_axis = app->has_selection
                 && (app->selected_row == row || app->selected_column == column);
-            background = cell != NULL && cell->kind == XLS_CELL_SUM
-                ? UI_SUM_BG
-                : UI_BG1;
-            if (same_axis) {
-                background = cell != NULL && cell->kind == XLS_CELL_SUM
-                    ? nk_rgb(235, 244, 255)
-                    : nk_rgb(248, 250, 255);
-            }
-            if (selected) {
-                background = UI_ACCENT_SOFT;
-            }
-            foreground = cell != NULL && cell->kind == XLS_CELL_SUM
-                ? UI_SUM_FG
-                : UI_TEXT;
+            background = cell && cell->kind == XLS_CELL_SUM ? UI_SUM_BG
+                : cell && cell->kind == XLS_CELL_AVERAGE ? nk_rgb(244, 239, 255) : nk_rgb(248, 249, 251);
+            if(same_axis && (!cell || !cell->requires_review))background = nk_rgb(240, 245, 251);
+            if(selected)background = UI_ACCENT_SOFT;
+            if(cell && cell->requires_review)background = nk_rgb(255, 241, 215);
+            foreground = cell && cell->kind == XLS_CELL_SUM ? UI_SUM_FG
+                : cell && cell->kind == XLS_CELL_AVERAGE ? nk_rgb(112, 73, 173) : UI_TEXT;
             nk_fill_rect(canvas, cell_rect, 0.0f, background);
             nk_stroke_rect(canvas, cell_rect, 0.0f, 1.0f, UI_BORDER_SOFT);
             if (cell != NULL && cell->display_value != NULL) {
-                const int align_right = cell->kind == XLS_CELL_SUM;
+                const int align_right = (cell->kind == XLS_CELL_SUM || cell->kind == XLS_CELL_AVERAGE);
                 ui_draw_text_elided(
                     canvas,
                     nk_rect(
@@ -3340,7 +3441,7 @@ static void render_grid(
                         cell_rect.w - 14.0f,
                         cell_rect.h
                     ),
-                    cell->display_value,
+                    strcmp(cell->display_value, "待确认") == 0 && cell->requires_review ? "" : cell->display_value,
                     fonts->body,
                     foreground,
                     align_right ? NK_TEXT_RIGHT : NK_TEXT_LEFT
@@ -3386,6 +3487,136 @@ static int ui_source_is_outlier(
     return 0;
 }
 
+typedef enum app_ai_control {
+    AI_CONTROL_STRUCTURE,
+    AI_CONTROL_TESTING,
+    AI_CONTROL_CANCEL,
+    AI_CONTROL_CANCELLING,
+    AI_CONTROL_UNAVAILABLE,
+    AI_CONTROL_NO_FIELDS,
+    AI_CONTROL_SETTINGS,
+    AI_CONTROL_RETRY,
+    AI_CONTROL_RUN
+} app_ai_control;
+
+static app_ai_control app_ai_panel_control(const app_state *app)
+{
+    const app_ai_state *ai = &app->ai;
+    if(ai->worker) {
+        if(SDL_AtomicGet(&ai->worker->cancelled))return AI_CONTROL_CANCELLING;
+        return ai->worker->connection_test ? AI_CONTROL_TESTING : AI_CONTROL_CANCEL;
+    }
+    if(app->selected_sheet >= app->merged_sheet_count || !app->merged_sheets[app->selected_sheet].row_count)
+        return AI_CONTROL_STRUCTURE;
+    if(ai->network_unavailable || ai->context_error)return AI_CONTROL_UNAVAILABLE;
+    if(!app_ai_sheet_has_targets(app))return AI_CONTROL_NO_FIELDS;
+    if(app_ai_needs_settings(app))return AI_CONTROL_SETTINGS;
+    return ai->retry_needed ? AI_CONTROL_RETRY : AI_CONTROL_RUN;
+}
+
+static void render_plan_panel(
+    struct nk_context *context, struct nk_command_buffer *canvas,
+    app_state *app, const ui_fonts *fonts, struct nk_rect bounds
+)
+{
+    struct nk_rect card = nk_rect(bounds.x+12, bounds.y+10, bounds.w-24, UI_PLAN_PANEL_HEIGHT-20);
+    const xls_merged_sheet *sheet = app->selected_sheet < app->merged_sheet_count
+        ? &app->merged_sheets[app->selected_sheet] : NULL;
+    const app_ai_control control = app_ai_panel_control(app);
+    const char *action = "用 AI 调整规则";
+    const char *status = "决定各单元格是求和、取平均，还是按标签处理。";
+    char progress[256];
+    int enabled = 1;
+    int primary = 1;
+    struct nk_color status_color = UI_MUTED;
+    size_t pending = 0;
+    if(sheet)for(size_t i = 0; i < sheet->row_count*sheet->column_count; ++i)
+        if(sheet->cells[i].requires_review)pending++;
+    if(app->selected_sheet < app->ai.undo_count && app->ai.undo[app->selected_sheet].has_result) {
+        (void)snprintf(progress, sizeof(progress), app_tr("已修改 %zu 处，%zu 处待确认"),
+            app->ai.undo[app->selected_sheet].changed, pending);
+        status = progress;
+    }
+
+    switch(control) {
+    case AI_CONTROL_STRUCTURE:
+        action = "查看原因";
+        status = "本表未汇总，请核对来源结构";
+        status_color = UI_WARNING;
+        break;
+    case AI_CONTROL_TESTING:
+        status = "正在测试模型连接";
+        enabled = 0;
+        break;
+    case AI_CONTROL_CANCEL:
+        action = "取消判断";
+        (void)snprintf(progress, sizeof(progress), app_tr("正在判断 %d / %zu 个字段"),
+            SDL_AtomicGet(&app->ai.worker->progress), app->ai.worker->context.count);
+        status = progress;
+        break;
+    case AI_CONTROL_CANCELLING:
+        action = "正在取消";
+        status = "正在停止 AI 请求";
+        enabled = 0;
+        break;
+    case AI_CONTROL_UNAVAILABLE:
+        action = "AI 暂不可用";
+        status = app->ai.context_error ? app->ai.context_message : "AI 组件不可用，仍可本地汇总";
+        status_color = UI_WARNING;
+        enabled = 0;
+        break;
+    case AI_CONTROL_NO_FIELDS:
+        status = "本表没有需要 AI 判断的字段";
+        enabled = 0;
+        break;
+    case AI_CONTROL_SETTINGS:
+        if(app->ai.config_required)status = "请检查 AI 设置后重试";
+        status_color = app->ai.config_required ? UI_WARNING : UI_MUTED;
+        break;
+    case AI_CONTROL_RETRY:
+        status = "AI 判断失败，当前处理结果已保留";
+        status_color = UI_WARNING;
+        primary = 1;
+        break;
+    case AI_CONTROL_RUN:
+        primary = 1;
+        break;
+    }
+
+    nk_fill_rect(canvas, card, 10, UI_BG1);
+    nk_stroke_rect(canvas, card, 10, 1, UI_BORDER_SOFT);
+    ui_draw_text(canvas, nk_rect(card.x+12, card.y+9, card.w-24, 24), app_tr("本表汇总规则"), fonts->body, UI_TEXT, NK_TEXT_LEFT);
+    ui_draw_wrapped_text(canvas, nk_rect(card.x+12, card.y+39, card.w-24, 60), app_tr(status), fonts->body,
+        status_color, 20);
+
+    struct nk_rect main = nk_rect(card.x+12, card.y+105, card.w-24, 36);
+    if(!enabled)ui_draw_disabled_button(canvas, main, app_tr(action), fonts->body);
+    else if(ui_draw_button(context, canvas, main, app_tr(action), fonts->body, UI_ICON_NONE, primary)) {
+        if(control == AI_CONTROL_STRUCTURE)app_validation_show(app);
+        else if(control == AI_CONTROL_CANCEL)app_ai_invalidate(app, 0);
+        else app_ai_identify_current(app);
+    }
+    struct nk_rect undo = nk_rect(card.x+12, card.y+147, card.w-24, 30);
+    if(!app_ai_can_undo(app))ui_draw_disabled_button(canvas, undo, app_tr("撤销 AI 修改"), fonts->body);
+    else if(ui_draw_button(context, canvas, undo, app_tr("撤销 AI 修改"), fonts->body, UI_ICON_NONE, 0))app_ai_undo_current(app);
+
+    char coverage[80];
+    (void)snprintf(coverage, sizeof(coverage), app_tr("来源 %zu / %zu 份"), sheet ? sheet->source_file_count : 0, app->workbook_count);
+    ui_draw_text_elided(canvas, nk_rect(card.x+12, card.y+180, 120, 24), coverage, fonts->body, UI_MUTED, NK_TEXT_LEFT);
+    if(app->validation.issue_count && control != AI_CONTROL_STRUCTURE) {
+        struct nk_rect issues = nk_rect(card.x+card.w-108, card.y+180, 96, 24);
+        if(ui_hovered(context, issues))nk_fill_rect(canvas, issues, 6, UI_BG2);
+        ui_draw_text_elided(canvas, issues, app_tr("查看异常 >"), fonts->body, UI_WARNING, NK_TEXT_RIGHT);
+        if(ui_clicked(context, issues))app_validation_show(app);
+    }
+    if(pending) {
+        struct nk_rect next = nk_rect(card.x+12, card.y+208, card.w-24, 24);
+        if(ui_hovered(context, next))nk_fill_rect(canvas, next, 6, UI_BG2);
+        ui_draw_text_elided(canvas, next, app_tr("下一处待确认 >"), fonts->body, UI_WARNING, NK_TEXT_LEFT);
+        if(ui_clicked(context, next))app_ai_next_pending_current(app);
+    }
+}
+
 static void render_inspector(
     struct nk_context *context,
     struct nk_command_buffer *canvas,
@@ -3394,6 +3625,11 @@ static void render_inspector(
     struct nk_rect bounds
 )
 {
+    nk_fill_rect(canvas, bounds, 0.0f, UI_CHROME);
+    nk_stroke_line(canvas, bounds.x + 0.5f, bounds.y, bounds.x + 0.5f, bounds.y + bounds.h, 1.0f, UI_BORDER);
+    render_plan_panel(context, canvas, app, fonts, bounds);
+    bounds.y += UI_PLAN_PANEL_HEIGHT;
+    bounds.h -= UI_PLAN_PANEL_HEIGHT;
     const float margin = 12.0f;
     const struct nk_rect placeholder = nk_rect(
         bounds.x + margin,
@@ -3433,6 +3669,7 @@ static void render_inspector(
         struct nk_rect source_card;
         struct nk_rect label_button;
         struct nk_rect sum_button;
+        struct nk_rect average_button;
         char reference[32];
         char letters[16];
         const char *kind_text;
@@ -3460,7 +3697,7 @@ static void render_inspector(
         }
         ui_column_letters(app->selected_column, letters, sizeof(letters));
         (void)snprintf(reference, sizeof(reference), "%s%zu", letters, app->selected_row + 1);
-        kind_text = ui_kind_text(cell->kind);
+        kind_text = cell->requires_review ? "待确认" : ui_kind_text(cell->kind);
         badge_width = ui_text_width(fonts->body, kind_text) + 18.0f;
         detail = nk_rect(
             bounds.x + margin,
@@ -3478,34 +3715,13 @@ static void render_inspector(
             UI_MUTED,
             NK_TEXT_LEFT
         );
-        {
-            const struct nk_rect badge = nk_rect(
-                detail.x + detail.w - badge_width - 10.0f,
-                detail.y + 8.0f,
-                badge_width,
-                20.0f
-            );
-            const int is_sum = cell->kind == XLS_CELL_SUM;
-            nk_fill_rect(canvas, badge, 7.0f, is_sum ? UI_SUM_BG : UI_LABEL_BG);
-            nk_stroke_rect(
-                canvas,
-                badge,
-                7.0f,
-                1.0f,
-                is_sum ? UI_SUM_BORDER : UI_LABEL_BORDER
-            );
-            ui_draw_text(
-                canvas,
-                badge,
-                kind_text,
-                fonts->body,
-                is_sum ? UI_SUM_FG : UI_LABEL_FG,
-                NK_TEXT_CENTERED
-            );
-        }
+        ui_draw_text(canvas, nk_rect(detail.x + detail.w - badge_width - 10.0f, detail.y + 8.0f,
+            badge_width, 20.0f), kind_text, fonts->body,
+            cell->requires_review ? UI_WARNING : UI_MUTED, NK_TEXT_RIGHT);
         {
             const char *display_text =
                 cell->display_value == NULL || cell->display_value[0] == '\0'
+                    || (cell->requires_review && strcmp(cell->display_value, "待确认") == 0)
                     ? app_tr("空值")
                     : cell->display_value;
             ui_draw_text_elided(
@@ -3524,66 +3740,32 @@ static void render_inspector(
                 NK_TEXT_CENTERED
             );
         }
+        xls_field_evidence evidence = xls_field_measure(cell);
+        const char *sum_issue = xls_field_operation_issue(cell->field_flags, &evidence, XLS_CELL_SUM, 0);
+        const char *mean_issue = xls_field_operation_issue(cell->field_flags, &evidence, XLS_CELL_AVERAGE, 0);
+        char aggregation_detail[256];
+        if (cell->requires_review) (void)snprintf(aggregation_detail, sizeof(aggregation_detail), "待确认：%s", cell->decision.reason);
+        else if (cell->kind == XLS_CELL_AVERAGE) (void)snprintf(aggregation_detail, sizeof(aggregation_detail), "平均 · 有效数值 %zu / 来源 %zu（空白不计）", cell->valid_numeric_count, cell->source_count);
+        else (void)snprintf(aggregation_detail, sizeof(aggregation_detail), "%s", cell->is_manual ? "已手动确认" : cell->decision.reason);
         ui_draw_text_elided(
             canvas,
             nk_rect(detail.x + 12.0f, detail.y + 70.0f, detail.w - 24.0f, 20.0f),
-            cell->is_overridden != 0u
-                ? app_tr("当前使用手动修正后的单元格类型")
-                : app_tr(cell->decision.reason),
+            aggregation_detail,
             fonts->body,
             UI_MUTED,
             NK_TEXT_CENTERED
         );
-        label_button = nk_rect(detail.x + detail.w * 0.5f - 45.0f, detail.y + 98.0f, 41.0f, 28.0f);
-        sum_button = nk_rect(detail.x + detail.w * 0.5f + 4.0f, detail.y + 98.0f, 41.0f, 28.0f);
-        nk_fill_rect(
-            canvas,
-            label_button,
-            7.0f,
-            cell->kind == XLS_CELL_LABEL ? UI_LABEL_BG : UI_BG2
-        );
-        nk_stroke_rect(
-            canvas,
-            label_button,
-            7.0f,
-            1.0f,
-            cell->kind == XLS_CELL_LABEL ? UI_LABEL_BORDER : UI_BORDER
-        );
-        ui_draw_text(
-            canvas,
-            label_button,
-            app_tr("标签"),
-            fonts->body,
-            cell->kind == XLS_CELL_LABEL ? UI_LABEL_FG : UI_TEXT,
-            NK_TEXT_CENTERED
-        );
-        nk_fill_rect(
-            canvas,
-            sum_button,
-            7.0f,
-            cell->kind == XLS_CELL_SUM ? UI_SUM_BG : UI_BG2
-        );
-        nk_stroke_rect(
-            canvas,
-            sum_button,
-            7.0f,
-            1.0f,
-            cell->kind == XLS_CELL_SUM ? UI_SUM_BORDER : UI_BORDER
-        );
-        ui_draw_text(
-            canvas,
-            sum_button,
-            app_tr("求和"),
-            fonts->body,
-            cell->kind == XLS_CELL_SUM ? UI_SUM_FG : UI_TEXT,
-            NK_TEXT_CENTERED
-        );
-        if (ui_clicked(context, label_button)) {
+        label_button = nk_rect(detail.x + detail.w * 0.5f - 92.0f, detail.y + 96.0f, 56.0f, 32.0f);
+        sum_button = nk_rect(detail.x + detail.w * 0.5f - 28.0f, detail.y + 96.0f, 56.0f, 32.0f);
+        average_button = nk_rect(detail.x + detail.w * 0.5f + 36.0f, detail.y + 96.0f, 56.0f, 32.0f);
+        if (ui_draw_button(context, canvas, label_button, app_tr("标签"), fonts->body, UI_ICON_NONE, cell->kind == XLS_CELL_LABEL))
             app_set_selected_kind(app, XLS_CELL_LABEL);
-        }
-        if (ui_clicked(context, sum_button)) {
+        if (sum_issue) ui_draw_disabled_button(canvas, sum_button, app_tr("求和"), fonts->body);
+        else if (ui_draw_button(context, canvas, sum_button, app_tr("求和"), fonts->body, UI_ICON_NONE, cell->kind == XLS_CELL_SUM))
             app_set_selected_kind(app, XLS_CELL_SUM);
-        }
+        if (mean_issue) ui_draw_disabled_button(canvas, average_button, app_tr("平均"), fonts->body);
+        else if (ui_draw_button(context, canvas, average_button, app_tr("平均"), fonts->body, UI_ICON_NONE, cell->kind == XLS_CELL_AVERAGE))
+            app_set_selected_kind(app, XLS_CELL_AVERAGE);
         if (cell->is_overridden != 0u) {
             const struct nk_rect restore = nk_rect(
                 detail.x + 72.0f,
@@ -5360,6 +5542,8 @@ static void render_license_dialog(
     }
 }
 
+#include "ai_ui.inc"
+
 static void render_dialog(
     struct nk_context *context,
     struct nk_command_buffer *canvas,
@@ -5384,6 +5568,13 @@ static void render_dialog(
         render_notice_dialog(
             context, canvas, app, fonts, width, height
         );
+        break;
+    case APP_DIALOG_AI:
+    case APP_DIALOG_PLAN:
+        render_ai_dialog(context, canvas, app, fonts, width, height);
+        break;
+    case APP_DIALOG_VALIDATION:
+        render_validation_dialog(context, canvas, app, fonts, width, height);
         break;
     case APP_DIALOG_UPDATE:
         render_update_dialog(
@@ -6016,7 +6207,13 @@ int main(int argc, char **argv)
     }
     app.update_event_type = SDL_RegisterEvents(1);
     app_load_language(&app);
-    app_set_status(&app, "可拖入或打开多个 Excel 工作簿。");
+    char rule_path[2048];
+    if (xls_platform_aggregation_rules_path(rule_path, sizeof(rule_path)))
+        xls_rules_set_default_path(rule_path);
+    app_ai_load(&app);
+    const char *rule_status = xls_rules_status();
+    app_set_status(&app, *rule_status ? rule_status : "可拖入或打开多个 Excel 工作簿。");
+    if (*rule_status) SDL_LogWarn(SDL_LOG_CATEGORY_APPLICATION, "%s", rule_status);
     (void)SDL_SetHint(SDL_HINT_RENDER_SCALE_QUALITY, "1");
     window = SDL_CreateWindow(
         app_tr("表表归一"),
@@ -6347,7 +6544,7 @@ int main(int argc, char **argv)
                     ? 157.0f
                     : 137.0f;
             const float source_viewport_y =
-                UI_SHEET_BOTTOM + 12.0f
+                UI_SHEET_BOTTOM + UI_PLAN_PANEL_HEIGHT + 12.0f
                     + detail_height + 12.0f + 57.0f;
             int target_x;
             int target_y;
@@ -6435,6 +6632,16 @@ int main(int argc, char **argv)
         && strcmp(screenshot_dialog, "license") == 0) {
         app_show_license(&app);
     } else if (screenshot_dialog != NULL
+        && strcmp(screenshot_dialog, "plan") == 0) {
+        app_plan_show(&app);
+    } else if (screenshot_dialog != NULL
+        && strcmp(screenshot_dialog, "validation") == 0) {
+        app_validation_show(&app);
+    } else if (screenshot_dialog != NULL
+        && (!strcmp(screenshot_dialog, "ai") || !strcmp(screenshot_dialog, "ai-providers"))) {
+        app_ai_show(&app);
+        app.ai.providers = !strcmp(screenshot_dialog, "ai-providers");
+    } else if (screenshot_dialog != NULL
         && strcmp(screenshot_dialog, "about") == 0) {
         app_execute_action(&app, APP_ACTION_ABOUT);
     } else if (screenshot_dialog != NULL
@@ -6490,6 +6697,7 @@ int main(int argc, char **argv)
         int height;
         nk_input_begin(context);
         while (SDL_PollEvent(&event)) {
+            if (app_ai_input(&app, &event)) continue;
             if (event.type == app.update_event_type) {
                 app_handle_update_result(
                     &app,
@@ -6700,6 +6908,7 @@ int main(int argc, char **argv)
             }
             (void)nk_sdl_handle_event(&event);
         }
+        app_ai_poll(&app);
         if (app.automatic_update_pending
             && SDL_GetTicks64() >= app.automatic_update_at) {
             app.automatic_update_pending = 0;
@@ -6780,6 +6989,7 @@ int main(int argc, char **argv)
     }
 
     app_clear_pending_drop(&app);
+    app_ai_shutdown(&app);
     app_clear(&app);
     if (app.update_thread != NULL) {
         SDL_Event update_event;

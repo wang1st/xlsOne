@@ -1,3 +1,4 @@
+#include "../src/internal.h"
 #if !defined(_WIN32)
 #define _POSIX_C_SOURCE 200809L
 #define _XOPEN_SOURCE 700
@@ -1771,7 +1772,7 @@ int xls_platform_host_name(char *buffer, size_t capacity)
 #endif
 }
 
-int xls_platform_read_text_file(const char *path, char **contents)
+static int read_text_file_limit(const char *path, char **contents, size_t limit)
 {
     FILE *file;
     long size;
@@ -1793,7 +1794,7 @@ int xls_platform_read_text_file(const char *path, char **contents)
     }
     if (fseek(file, 0, SEEK_END) != 0
         || (size = ftell(file)) < 0
-        || size > (long)XLSONE_HTTP_RESPONSE_LIMIT
+        || (unsigned long)size > limit
         || fseek(file, 0, SEEK_SET) != 0) {
         fclose(file);
         return 0;
@@ -1812,6 +1813,11 @@ int xls_platform_read_text_file(const char *path, char **contents)
     buffer[read_count] = '\0';
     *contents = buffer;
     return 1;
+}
+
+int xls_platform_read_text_file(const char *path, char **contents)
+{
+    return read_text_file_limit(path, contents, XLSONE_HTTP_RESPONSE_LIMIT);
 }
 
 int xls_platform_write_text_file(const char *path, const char *contents)
@@ -1984,6 +1990,18 @@ static int rules_path(char *path, size_t capacity)
 #endif
 }
 
+int xls_platform_aggregation_rules_path(char *path, size_t capacity)
+{
+    if (!rules_path(path, capacity)) return 0;
+    size_t prefix = strlen(path) - strlen("rules.json");
+    int count = snprintf(path + prefix, capacity - prefix, "aggregation.json");
+    if (count < 0 || (size_t)count >= capacity - prefix) return 0;
+    FILE *file = xls_fopen_utf8(path, "rb");
+    if (!file) return 0;
+    fclose(file);
+    return 1;
+}
+
 int xls_platform_read_rules(char **contents)
 {
     char path[2048];
@@ -1997,4 +2015,48 @@ int xls_platform_write_rules(const char *contents)
     char path[2048];
     return rules_path(path, sizeof(path))
         && xls_platform_write_text_file(path, contents);
+}
+
+static int ai_document_path(int recipes, char *path, size_t capacity)
+{
+#if defined(XLSONE_AI_TESTING)
+    const char *test_directory = getenv("XLSONE_AI_TEST_DIRECTORY");
+    if (test_directory) {
+        int length = snprintf(path, capacity, "%s/%s", test_directory,
+            recipes == 2 ? "ai-recipe-history.json" : recipes ? "ai-recipes.json" : "ai-settings.json");
+        return length > 0 && (size_t)length < capacity;
+    }
+#endif
+    if (!rules_path(path, capacity)) return 0;
+    char *filename = strrchr(path, '/');
+#if defined(_WIN32)
+    char *backslash = strrchr(path, '\\');
+    if (backslash && (!filename || backslash > filename)) filename = backslash;
+#endif
+    if (!filename) return 0;
+    int n = snprintf(filename + 1, capacity - (size_t)(filename + 1 - path),
+        "%s", recipes == 2 ? "ai-recipe-history.json" : recipes ? "ai-recipes.json" : "ai-settings.json");
+    return n > 0 && (size_t)n < capacity - (size_t)(filename + 1 - path);
+}
+int xls_platform_read_ai_document(int recipes, char **contents)
+{
+    char path[2048]; *contents = NULL;
+    return ai_document_path(recipes, path, sizeof(path))
+        && read_text_file_limit(path, contents, 32u * 1024u * 1024u);
+}
+int xls_platform_write_ai_document(int recipes, const char *contents)
+{
+    char path[2048], temporary[2080];
+    if (!contents || strlen(contents) > 32u * 1024u * 1024u) return 0;
+    if (!ai_document_path(recipes, path, sizeof(path))) return 0;
+    (void)snprintf(temporary, sizeof(temporary), "%s.tmp", path);
+    if (!xls_platform_write_text_file(temporary, contents)) return 0;
+#if defined(_WIN32)
+    wchar_t *src = wide_from_utf8(temporary), *dest = wide_from_utf8(path);
+    int ok = src && dest && MoveFileExW(src, dest,
+        MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    free(src); free(dest); return ok;
+#else
+    return rename(temporary, path) == 0;
+#endif
 }

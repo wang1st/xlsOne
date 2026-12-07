@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(xlsOne
-    VERSION 1.1.5
+    VERSION 1.2.0
     DESCRIPTION "Commercial-friendly pure C Excel consolidation desktop app"
     LANGUAGES C
 )
@@ -10,7 +10,7 @@ enable_testing()
 add_subdirectory(c)
 if(NOT APPLE)
     install(
-        FILES "${CMAKE_CURRENT_SOURCE_DIR}/docs/releases/v1.1.5.md"
+        FILES "${CMAKE_CURRENT_SOURCE_DIR}/docs/releases/v1.2.0.md"
         DESTINATION "share/doc/xlsOne"
     )
 endif()
@@ -105,11 +105,11 @@ else()
     set(CPACK_DEBIAN_PACKAGE_CONTROL_STRICT_PERMISSION TRUE)
     if(XLSONE_C_FETCH_SDL2)
         set(CPACK_DEBIAN_PACKAGE_DEPENDS
-            "curl, libexpat1, zlib1g, zenity"
+            "curl, libcurl4 | libcurl4t64, libexpat1, zlib1g, zenity"
         )
     else()
         set(CPACK_DEBIAN_PACKAGE_DEPENDS
-            "curl, libsdl2-2.0-0, libexpat1, zlib1g, zenity"
+            "curl, libcurl4 | libcurl4t64, libsdl2-2.0-0, libexpat1, zlib1g, zenity"
         )
     endif()
 endif()

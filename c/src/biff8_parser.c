@@ -30,12 +30,7 @@ typedef struct biff_globals {
     size_t xf_count;
 } biff_globals;
 
-typedef struct biff_range {
-    size_t first_row;
-    size_t last_row;
-    size_t first_column;
-    size_t last_column;
-} biff_range;
+typedef xls_cell_range biff_range;
 
 typedef struct sst_segment {
     const unsigned char *data;
@@ -980,6 +975,10 @@ static int parse_biff_sheet(
             )) {
                 goto failure;
             }
+            xls_sheet_cell(sheet, row, column)->flags |= XLS_CELL_HAS_FORMULA;
+            if (biff_u16(body + 12) == 0xffffu && body[6] == 2) {
+                xls_sheet_cell(sheet, row, column)->flags |= XLS_CELL_IS_ERROR;
+            }
         } else if (id == 0x00e5 && length >= 2) {
             uint16_t count = biff_u16(body);
             uint16_t range_index;
@@ -1017,7 +1016,8 @@ static int parse_biff_sheet(
             }
         }
     }
-    free(ranges);
+    sheet->merged_ranges = ranges;
+    sheet->merged_range_count = range_count;
     return 1;
 
 failure:

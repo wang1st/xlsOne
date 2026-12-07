@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(xlsOneC
-    VERSION 1.1.5
+    VERSION 1.2.0
     DESCRIPTION "Pure C desktop edition of xlsOne"
     LANGUAGES C
 )
@@ -121,6 +121,39 @@ if(XLSONE_C_BUILD_APP)
     endif()
 endif()
 
+include(FetchContent)
+if(POLICY CMP0169)
+    cmake_policy(SET CMP0169 OLD)
+endif()
+FetchContent_Declare(
+    cjson
+    GIT_REPOSITORY https://github.com/DaveGamble/cJSON.git
+    GIT_TAG acc76239bee01d8e9c858ae2cab296704e52d916
+    GIT_SHALLOW FALSE
+)
+FetchContent_GetProperties(cjson)
+if(NOT cjson_POPULATED)
+    FetchContent_Populate(cjson)
+endif()
+add_library(xlsone_cjson STATIC "${cjson_SOURCE_DIR}/cJSON.c")
+target_include_directories(
+    xlsone_cjson SYSTEM PUBLIC "${cjson_SOURCE_DIR}"
+)
+
+set(XLSONE_RULES_FILE "${CMAKE_CURRENT_SOURCE_DIR}/rules/aggregation.json")
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${XLSONE_RULES_FILE}")
+file(READ "${XLSONE_RULES_FILE}" XLSONE_RULES_HEX HEX)
+string(REPEAT "[0-9a-f][0-9a-f]" 16 XLSONE_RULES_LINE)
+string(REGEX MATCHALL "${XLSONE_RULES_LINE}|[0-9a-f][0-9a-f]" XLSONE_RULES_LINES "${XLSONE_RULES_HEX}")
+set(XLSONE_EMBEDDED_RULES "static const unsigned char xls_builtin_aggregation[] = {\n")
+foreach(line IN LISTS XLSONE_RULES_LINES)
+    string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1, " bytes "${line}")
+    string(APPEND XLSONE_EMBEDDED_RULES "    ${bytes}\n")
+endforeach()
+string(APPEND XLSONE_EMBEDDED_RULES "    0\n};\n")
+file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/aggregation_json.h" "${XLSONE_EMBEDDED_RULES}")
+
+find_package(Threads REQUIRED)
 add_library(xlsone_core STATIC
     src/memory.c
     src/models.c
@@ -129,9 +162,37 @@ add_library(xlsone_core STATIC
     src/excel_parser.c
     src/biff8_parser.c
     src/merger.c
+    src/field_rules.c
+    src/rules.c
     src/validator.c
     src/exporter.c
 )
+
+add_library(xlsone_ai STATIC ai/ai_assist.c)
+target_include_directories(xlsone_ai PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/ai")
+target_link_libraries(xlsone_ai PUBLIC xlsone_core xlsone_cjson)
+if(NOT MSVC)
+    target_compile_options(xlsone_ai PRIVATE -Wall -Wextra -Wpedantic)
+    if(XLSONE_C_WARNINGS_AS_ERRORS)
+        target_compile_options(xlsone_ai PRIVATE -Werror)
+    endif()
+endif()
+
+find_package(CURL REQUIRED)
+add_library(xlsone_ai_connection STATIC app/ai_connection.c)
+target_include_directories(xlsone_ai_connection PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/app")
+target_link_libraries(xlsone_ai_connection PUBLIC xlsone_ai CURL::libcurl)
+if(APPLE)
+    target_link_libraries(xlsone_ai_connection PRIVATE "-framework Security" "-framework CoreFoundation")
+elseif(WIN32)
+    target_link_libraries(xlsone_ai_connection PRIVATE advapi32)
+endif()
+if(NOT MSVC)
+    target_compile_options(xlsone_ai_connection PRIVATE -Wall -Wextra -Wpedantic)
+    if(XLSONE_C_WARNINGS_AS_ERRORS)
+        target_compile_options(xlsone_ai_connection PRIVATE -Werror)
+    endif()
+endif()
 
 add_library(xlsone_i18n STATIC
     app/i18n.c
@@ -147,6 +208,7 @@ target_include_directories(xlsone_core
         "${CMAKE_CURRENT_SOURCE_DIR}/include"
     PRIVATE
         "${CMAKE_CURRENT_SOURCE_DIR}/src"
+        "${CMAKE_CURRENT_BINARY_DIR}"
 )
 
 if(MSVC)
@@ -180,10 +242,10 @@ endif()
 if(NOT MSVC)
     target_link_libraries(xlsone_core PUBLIC m)
 endif()
-target_link_libraries(xlsone_core PRIVATE ZLIB::ZLIB EXPAT::EXPAT)
+target_link_libraries(xlsone_core PRIVATE ZLIB::ZLIB EXPAT::EXPAT Threads::Threads xlsone_cjson)
 
 if(XLSONE_C_INSTALL_DEVELOPMENT)
-    install(TARGETS xlsone_core
+    install(TARGETS xlsone_core xlsone_cjson
         ARCHIVE DESTINATION "${CMAKE_INSTALL_LIBDIR}"
     )
     install(

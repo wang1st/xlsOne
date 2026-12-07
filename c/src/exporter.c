@@ -21,6 +21,7 @@ typedef struct sheet_reference {
     char *name;
     char *relationship_id;
     char *target;
+    unsigned long sheet_id;
 } sheet_reference;
 
 typedef struct sheet_reference_list {
@@ -181,6 +182,8 @@ static void XMLCALL workbook_sheet_start(
     memset(item, 0, sizeof(*item));
     item->name = xls_strdup(name);
     item->relationship_id = xls_strdup(relationship_id);
+    const char *sheet_id = xml_attribute(attributes, "sheetId");
+    item->sheet_id = sheet_id ? strtoul(sheet_id, NULL, 10) : 0;
     if (item->name == NULL || item->relationship_id == NULL) {
         xls_set_error(list->error, XLS_ERROR_MEMORY, "复制模板工作表信息时内存不足");
         list->failed = 1;
@@ -432,7 +435,7 @@ static int append_rewritten_cell(
             return 0;
         }
     }
-    if (cell->kind == XLS_CELL_SUM) {
+    if ((cell->kind == XLS_CELL_SUM || cell->kind == XLS_CELL_AVERAGE) && cell->valid_numeric_count > 0) {
         (void)snprintf(numeric, sizeof(numeric), "%.15g", cell->sum);
         return buffer_append_string(output, "><", error)
             && buffer_append(
@@ -968,6 +971,18 @@ static const xls_merged_sheet *find_merged_sheet(
     return NULL;
 }
 
+static int sheet_export_ready(const xls_merged_sheet *sheet, xls_error *error)
+{
+    for (size_t i = 0; i < sheet->row_count * sheet->column_count; ++i) {
+        const xls_merged_cell *cell = &sheet->cells[i];
+        if (cell->requires_review) {
+            xls_set_error(error, XLS_ERROR_ARGUMENT, "存在待确认单元格，请核对后再导出");
+            return 0;
+        }
+    }
+    return 1;
+}
+
 int xls_export_csv(
     const xls_merged_sheet *sheet,
     const char *output_path,
@@ -982,6 +997,7 @@ int xls_export_csv(
         xls_set_error(error, XLS_ERROR_ARGUMENT, "invalid CSV export arguments");
         return 0;
     }
+    if (!sheet_export_ready(sheet, error)) return 0;
     file = xls_fopen_utf8(output_path, "wb");
     if (file == NULL) {
         xls_set_error(error, XLS_ERROR_IO, "无法写入导出文件: %s", output_path);
@@ -1019,10 +1035,38 @@ int xls_export_csv(
     return 1;
 }
 
-int xls_export_xlsx(
+static int read_sheet_template(const char *path, const char *name,
+    unsigned char **xml, size_t *size, xls_error *error)
+{
+    xls_zip_archive archive = {0};
+    sheet_reference_list references = {0};
+    references.error = error;
+    int ok = xls_zip_open(path, &archive, error)
+        && parse_xml_entry(&archive, "xl/workbook.xml", workbook_sheet_start, &references, error)
+        && parse_xml_entry(&archive, "xl/_rels/workbook.xml.rels", workbook_relationship_start, &references, error)
+        && !references.failed;
+    int found = 0;
+    if (ok) {
+        for (size_t i = 0; i < references.count; ++i) {
+            if (!strcmp(references.items[i].name, name) && references.items[i].target) {
+                found = xls_zip_read(&archive, references.items[i].target, xml, size, error);
+                break;
+            }
+        }
+    }
+    if (ok && !found) xls_set_error(error, XLS_ERROR_FORMAT, "来源模板中未找到工作表");
+    sheet_references_free(&references);
+    xls_zip_close(&archive);
+    return ok && found;
+}
+
+#include "export_report.inc"
+
+int xls_export_xlsx_report(
     const char *template_path,
     const xls_merged_sheet *sheets,
     size_t sheet_count,
+    const xls_validation_report *report,
     const char *output_path,
     const char *watermark,
     xls_error *error
@@ -1034,12 +1078,16 @@ int xls_export_xlsx(
     unsigned char **entries = NULL;
     size_t *sizes = NULL;
     size_t index;
+    size_t output_count = 0;
+    int has_report = report && report->issue_count;
     int success = 0;
     if (template_path == NULL || output_path == NULL
         || (sheets == NULL && sheet_count > 0)) {
         xls_set_error(error, XLS_ERROR_ARGUMENT, "invalid XLSX export arguments");
         return 0;
     }
+    for (index = 0; index < sheet_count; ++index)
+        if (!sheet_export_ready(&sheets[index], error)) return 0;
     memset(&archive, 0, sizeof(archive));
     memset(&references, 0, sizeof(references));
     references.error = error;
@@ -1062,9 +1110,10 @@ int xls_export_xlsx(
         || references.failed) {
         goto cleanup;
     }
-    names = (char **)calloc(archive.entry_count, sizeof(*names));
-    entries = (unsigned char **)calloc(archive.entry_count, sizeof(*entries));
-    sizes = (size_t *)calloc(archive.entry_count, sizeof(*sizes));
+    output_count = archive.entry_count + (has_report ? 1u : 0u);
+    names = (char **)calloc(output_count, sizeof(*names));
+    entries = (unsigned char **)calloc(output_count, sizeof(*entries));
+    sizes = (size_t *)calloc(output_count, sizeof(*sizes));
     if (archive.entry_count > 0
         && (names == NULL || entries == NULL || sizes == NULL)) {
         xls_set_error(error, XLS_ERROR_MEMORY, "准备导出工作簿时内存不足");
@@ -1072,6 +1121,7 @@ int xls_export_xlsx(
     }
     for (index = 0; index < archive.entry_count; ++index) {
         const xls_merged_sheet *merged = NULL;
+        const char *blocked_name = NULL;
         size_t reference_index;
         names[index] = xls_strdup(archive.entries[index].name);
         if (names[index] == NULL
@@ -1097,10 +1147,24 @@ int xls_export_xlsx(
                     sheet_count,
                     references.items[reference_index].name
                 );
+                if(has_report && report_sheet_skipped(report, references.items[reference_index].name))
+                    blocked_name = references.items[reference_index].name;
                 break;
             }
         }
-        if (merged != NULL) {
+        if (blocked_name != NULL) {
+            byte_buffer notice = {0};
+            if(!report_worksheet(&notice, report, report->common_sheet_count, blocked_name, watermark, error)) {
+                free(notice.data); goto cleanup;
+            }
+            free(entries[index]); entries[index] = notice.data; sizes[index] = notice.size;
+        } else if (merged != NULL) {
+            if (merged->template_filepath && strcmp(merged->template_filepath, template_path)) {
+                unsigned char *source_xml = NULL;
+                size_t source_size = 0;
+                if (!read_sheet_template(merged->template_filepath, merged->sheet_name, &source_xml, &source_size, error)) goto cleanup;
+                free(entries[index]); entries[index] = source_xml; sizes[index] = source_size;
+            }
             unsigned char *rewritten = NULL;
             size_t rewritten_size = 0;
             if (!rewrite_worksheet(
@@ -1119,12 +1183,14 @@ int xls_export_xlsx(
             sizes[index] = rewritten_size;
         }
     }
+    if(has_report && !report_append_sheet(&references, report, report->common_sheet_count, watermark,
+        names, entries, sizes, output_count, error))goto cleanup;
     if (!write_zip(
         output_path,
         names,
         entries,
         sizes,
-        archive.entry_count,
+        output_count,
         error
     )) {
         goto cleanup;
@@ -1134,12 +1200,12 @@ int xls_export_xlsx(
 
 cleanup:
     if (entries != NULL) {
-        for (index = 0; index < archive.entry_count; ++index) {
+        for (index = 0; index < output_count; ++index) {
             free(entries[index]);
         }
     }
     if (names != NULL) {
-        for (index = 0; index < archive.entry_count; ++index) {
+        for (index = 0; index < output_count; ++index) {
             free(names[index]);
         }
     }
@@ -1149,4 +1215,10 @@ cleanup:
     sheet_references_free(&references);
     xls_zip_close(&archive);
     return success;
+}
+
+int xls_export_xlsx(const char *template_path, const xls_merged_sheet *sheets,
+    size_t sheet_count, const char *output_path, const char *watermark, xls_error *error)
+{
+    return xls_export_xlsx_report(template_path, sheets, sheet_count, NULL, output_path, watermark, error);
 }
