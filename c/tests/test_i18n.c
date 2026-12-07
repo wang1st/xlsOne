@@ -113,7 +113,7 @@ static void test_sheet_rules_card(void)
         CHECK(!strcmp(xls_i18n_translate("调整规则"), cases[i].action));
         CHECK(!strcmp(xls_i18n_translate("撤销修改"), cases[i].undo));
         if(cases[i].language != XLS_UI_LANGUAGE_ZH_HANS) {
-            const char *states[] = {"决定各单元格是求和、取平均，还是按标签处理。",
+            const char *states[] = {"由大语言模型决定各单元格是求和、取平均，还是按标签处理。",
                 "已修改 %zu 处，%zu 处待确认", "下一处待确认 >", "取消判断",
                 "正在判断 %d / %zu 个字段", "AI 判断失败，当前处理结果已保留",
                 "请检查 AI 设置后重试", "已撤销本表最近一次 AI 修改"};

@@ -3542,7 +3542,7 @@ static void render_plan_panel(
         ? &app->merged_sheets[app->selected_sheet] : NULL;
     const app_ai_control control = app_ai_panel_control(app);
     const char *action = "调整规则";
-    const char *status = "决定各单元格是求和、取平均，还是按标签处理。";
+    const char *status = "由大语言模型决定各单元格是求和、取平均，还是按标签处理。";
     char progress[256];
     int enabled = 1;
     int primary = 1;

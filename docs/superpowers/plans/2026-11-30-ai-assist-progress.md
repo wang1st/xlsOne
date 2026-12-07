@@ -74,3 +74,5 @@ Final 2026-12-02 verification: warnings-as-errors build succeeded; all 16 CTest 
 用户后续审阅要求两个按钮并排，允许缩短文案。最终采用「AI 调整规则 / 撤销 AI 修改」、繁体「AI 調整規則 / 復原 AI 變更」、英文「Adjust with AI / Undo AI changes」、日文「AIで調整 / AI変更を取り消す」。两按钮等高，右栏按当前字体的实际文字宽度预留空间；绘制、滚轮命中及来源点击验证共用宽度。全部 22 组测试再次通过（9.50 秒）。CI 同时修正 vcpkg curl 使用 ssl 特性、POSIX 宏在头文件前声明及 GCC 局部变量命名。
 
 最终用户修订：按钮内不显示 AI，统一为「调整规则 / 撤销修改」，卡片标题旁独立 AI 标记。繁体「調整規則 / 復原變更」，英文「Adjust rules / Undo changes」，日文「ルールを調整 / 変更を取り消す」。并排等高，按字体测量按钮及标题空间。22 组 CTest 再次全通过（9.21 秒），最终四语截图 /tmp/xlsone-card-final-ui/。
+
+最终说明按用户要求改为「由大语言模型决定各单元格是求和、取平均，还是按标签处理。」，三种译文同步。补齐 Windows SDL 入口宏隔离及 Debian 10 / Python 3.7 XML 命名空间兼容。

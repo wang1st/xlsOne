@@ -28,7 +28,8 @@ with tempfile.TemporaryDirectory(prefix='xlsone-operations-') as directory:
     def number(path, cell):
         with zipfile.ZipFile(path) as z:
             sheet = ET.fromstring(z.read('xl/worksheets/sheet1.xml'))
-            return float(sheet.find('.//{*}c[@r="'+cell+'"]/{*}v').text)
+            ns = {'s': 'http://schemas.openxmlformats.org/spreadsheetml/2006/main'}
+            return float(sheet.find('.//s:c[@r="'+cell+'"]/s:v', ns).text)
     assert number(out, 'C6') == sum(number(p, 'C6') for p in books[:3])
     with zipfile.ZipFile(out) as z:
         report = ''.join(ET.fromstring(z.read('xl/worksheets/xlsone_exceptions1.xml')).itertext())

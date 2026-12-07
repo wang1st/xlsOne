@@ -1,4 +1,6 @@
 /* Exercise the real desktop state machine with injected transport/snapshots. */
+#include <SDL.h>
+#undef main
 #define main xlsone_desktop_main
 #define xls_platform_save_file xls_test_save_file
 #include "../app/main.c"
