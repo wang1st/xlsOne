@@ -18,15 +18,15 @@ test('all five Chinese downloads work as on-site links without JavaScript', () =
         const url = new URL(link.href);
         assert.equal(url.origin, 'https://z-pulse.cn');
         assert.ok(url.pathname.startsWith('/downloads/'));
-        assert.match(url.pathname, /1\.2\.0.*\.(?:msi|zip|dmg|deb)$/);
+        assert.match(url.pathname, /1\.2\.1.*\.(?:msi|zip|dmg|deb)$/);
     }
-    assert.match(html, /id="ver"[^>]*>v1\.2\.0<\/span>/);
+    assert.match(html, /id="ver"[^>]*>v1\.2\.1<\/span>/);
 });
 
 test('a foreign update URL cannot replace any Chinese download button', async () => {
     const links = initialLinks();
     const before = structuredClone(links);
-    links.ver = { textContent: 'v1.2.0' };
+    links.ver = { textContent: 'v1.2.1' };
     const platforms = ['linux_arm64', 'linux_amd64', 'windows_amd64', 'windows_amd64_zip', 'macos'];
     const downloads = Object.fromEntries(platforms.map((platform, index) => [platform, links[ids[index]].href]));
     downloads.macos = 'https://github.com/example/releases/download/v2.0.0/app.dmg';
@@ -37,15 +37,15 @@ test('a foreign update URL cannot replace any Chinese download button', async ()
     });
     await new Promise(resolve => setImmediate(resolve));
     for (const id of ids) assert.equal(links[id].href, before[id].href);
-    assert.equal(links.ver.textContent, 'v1.2.0');
+    assert.equal(links.ver.textContent, 'v1.2.1');
 });
 
 test('a complete on-site update refreshes all five links and the version together', async () => {
     const links = initialLinks();
-    links.ver = { textContent: 'v1.2.0' };
+    links.ver = { textContent: 'v1.2.1' };
     const platforms = ['linux_arm64', 'linux_amd64', 'windows_amd64', 'windows_amd64_zip', 'macos'];
     const downloads = Object.fromEntries(platforms.map((platform, index) => [
-        platform, links[ids[index]].href.replace('1.2.0', '2.0.0')
+        platform, links[ids[index]].href.replace('1.2.1', '2.0.0')
     ]));
     vm.runInNewContext(script, {
         URL,

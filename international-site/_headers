@@ -3,7 +3,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   Permissions-Policy: camera=(), microphone=(), geolocation=()
   X-Frame-Options: DENY
-  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.paddle.com 'sha256-/E7CE9hcJrA92KpaJhnrHN75memX0hPTMRLD/WLwyIk=' 'sha256-3p+ZO2/posM1z+mlCNm2kWik13hsyfpoIyzb9Clt10M=' 'sha256-8OSTAwUPMwRRVRh4nCXh267WYVZcNu9OSxylf+lEVL0=' 'sha256-AQAj8UvEcVhhIM7j0fGh+J3ymSOsJs+5zltLLEZL2Xw=' 'sha256-AlGnJvH4Hhna6yjqyH22CqGpqxx5N8riOfpi/qnkPaY=' 'sha256-EzZ9DhsZ9Rf1Hqb+rTrpXvAhNiQb//eFWhpl4apiwdg=' 'sha256-FIRY71leU0IfTUD0mr1XsgTypf3z2MdEnyMe/jLuFFU=' 'sha256-NSCGfcpL7RYKSVFL88J8rwou4cBAplCKqWF4M66yKWQ=' 'sha256-abwlDqdcvn8oFrKfM2uOMVXOtyoItaJNwPbRoh9EyLM=' 'sha256-sb7YfO4Nn1EXuUFLQwiCzlqdBtdg0XWk25IG9sys0xQ=' 'sha256-z+GPc7ML99aZMssMp1cf9Z+BbZZLAJ38e4jydC/EQLg='; style-src 'self' 'unsafe-inline' https://cdn.paddle.com; img-src 'self' data: https://*.paddle.com https://*.paddle.io; font-src 'self'; connect-src 'self' https://api.xlsone.com https://*.paddle.com https://*.paddle.io; frame-src https://*.paddle.com https://*.paddle.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
+  Content-Security-Policy: default-src 'self'; script-src 'self' https://cdn.paddle.com 'sha256-/E7CE9hcJrA92KpaJhnrHN75memX0hPTMRLD/WLwyIk=' 'sha256-3p+ZO2/posM1z+mlCNm2kWik13hsyfpoIyzb9Clt10M=' 'sha256-8OSTAwUPMwRRVRh4nCXh267WYVZcNu9OSxylf+lEVL0=' 'sha256-AQAj8UvEcVhhIM7j0fGh+J3ymSOsJs+5zltLLEZL2Xw=' 'sha256-AlGnJvH4Hhna6yjqyH22CqGpqxx5N8riOfpi/qnkPaY=' 'sha256-EzZ9DhsZ9Rf1Hqb+rTrpXvAhNiQb//eFWhpl4apiwdg=' 'sha256-FIRY71leU0IfTUD0mr1XsgTypf3z2MdEnyMe/jLuFFU=' 'sha256-NSCGfcpL7RYKSVFL88J8rwou4cBAplCKqWF4M66yKWQ=' 'sha256-fzJdCafrs/fWT0aiLKoKXZtYXIVcUmrPhVbCX4u1w3c=' 'sha256-sb7YfO4Nn1EXuUFLQwiCzlqdBtdg0XWk25IG9sys0xQ=' 'sha256-z+GPc7ML99aZMssMp1cf9Z+BbZZLAJ38e4jydC/EQLg='; style-src 'self' 'unsafe-inline' https://cdn.paddle.com; img-src 'self' data: https://*.paddle.com https://*.paddle.io; font-src 'self'; connect-src 'self' https://api.xlsone.com https://*.paddle.com https://*.paddle.io; frame-src https://*.paddle.com https://*.paddle.io; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
 
 /config.js
   Cache-Control: no-store
@@ -20,3 +20,6 @@
 
 /404.html
   X-Robots-Tag: noindex, follow
+
+/api/version.json
+  Cache-Control: no-store

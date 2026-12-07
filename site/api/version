@@ -1,8 +1,18 @@
 {
-  "latest_version": "1.0.4",
-  "changelog": "v1.0.4: 轮换 Ed25519 授权密钥（客户端内嵌公钥同步更新）、统一版本号到 1.0.4、Windows 安装包支持代码签名",
+  "latest_version": "1.2.1",
+  "changelog": "xlsOne 1.2.1：修正发布版本号，让旧版 1.2.0 正常检测更新；包含最新本表汇总规则、并排按钮、平均操作四语翻译、撤销修改、方案复用与来源校验。中文安装包由 z-pulse.cn 提供。",
   "downloads": {
-    "linux_arm64": "https://z-pulse.cn/downloads/xlsOne-1.0.4-linux-arm64.deb",
-    "linux_amd64": "https://z-pulse.cn/downloads/xlsOne-1.0.4-linux-amd64.deb"
+    "linux_arm64": "https://z-pulse.cn/downloads/xlsOne-1.2.1-linux-arm64.deb",
+    "linux_amd64": "https://z-pulse.cn/downloads/xlsOne-1.2.1-linux-amd64.deb",
+    "windows_amd64": "https://z-pulse.cn/downloads/xlsone-1.2.1-windows-amd64.msi",
+    "windows_amd64_zip": "https://z-pulse.cn/downloads/xlsone-1.2.1-windows-amd64.zip",
+    "macos": "https://z-pulse.cn/downloads/xlsOne-1.2.1-macos-universal.dmg"
+  },
+  "checksums": {
+    "xlsOne-1.2.1-linux-amd64.deb": "cc71a4c93ed311c7a394da8798c0c988a4fea1d67187abf603ab20fe33063919",
+    "xlsOne-1.2.1-linux-arm64.deb": "e45530d87b4e9baf4f09424308ad472169c6d621e460fb50a5ba8d8f81b548a3",
+    "xlsOne-1.2.1-macos-universal.dmg": "d749df82fc8347286a9aac3329e7e54eec8fb4572f477d7f5c5c8dd7a927bfe4",
+    "xlsone-1.2.1-windows-amd64.msi": "ec021ba8e7c2bc375c6093849703716cd892665aaee58eaa7f4ae0a8020ae763",
+    "xlsone-1.2.1-windows-amd64.zip": "b716450b0d1ff06948096c8a8d2a651739b45e56721ac67c374e77c47c703262"
   }
 }
