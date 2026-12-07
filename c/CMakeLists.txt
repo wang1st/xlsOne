@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22)
 
 project(xlsOneC
-    VERSION 1.2.0
+    VERSION 1.2.1
     DESCRIPTION "Pure C desktop edition of xlsOne"
     LANGUAGES C
 )

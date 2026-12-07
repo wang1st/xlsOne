@@ -17,6 +17,9 @@ static int failures = 0;
 
 static void test_version_comparison(void)
 {
+    CHECK(xls_update_compare_versions("1.2.1", "1.2.0") > 0);
+    CHECK(xls_update_compare_versions("1.2.0", "1.2.0") == 0);
+    CHECK(xls_update_compare_versions("1.2.0", "1.2.1") < 0);
     CHECK(xls_update_compare_versions("1.1.4", "1.1.3") > 0);
     CHECK(xls_update_compare_versions("1.2", "1.1.99") > 0);
     CHECK(xls_update_compare_versions("v1.1.4", "1.1.4") == 0);

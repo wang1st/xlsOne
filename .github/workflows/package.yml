@@ -896,6 +896,10 @@ jobs:
         run: |
           set -euo pipefail
           changelog="${CHANGELOG}"
+          changelog_file="docs/releases/v${VERSION}.zh-CN.txt"
+          if [[ -z "${changelog// }" && -f "${changelog_file}" ]]; then
+            changelog="$(cat "${changelog_file}")"
+          fi
           if [[ -z "${changelog// }" ]]; then
             changelog="xlsOne ${VERSION}：纯 C 客户端，多平台安装包不再链接 Qt。"
           fi
