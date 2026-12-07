@@ -163,7 +163,7 @@ typedef struct ui_fonts {
 #define UI_TOOLBAR_BOTTOM (UI_MENU_HEIGHT + 40.0f)
 #define UI_SHEET_BOTTOM (UI_TOOLBAR_BOTTOM + 62.0f)
 #define UI_SOURCE_ROW_HEIGHT 56.0
-#define UI_PLAN_PANEL_HEIGHT 260.0f
+#define UI_PLAN_PANEL_HEIGHT 216.0f
 
 static int ui_input_blocked = 0;
 static void app_export(app_state *app);
@@ -3514,6 +3514,22 @@ static app_ai_control app_ai_panel_control(const app_state *app)
     return ai->retry_needed ? AI_CONTROL_RETRY : AI_CONTROL_RUN;
 }
 
+static float app_ai_main_button_width(const ui_fonts *fonts)
+{
+    const char *labels[] = {"AI 调整规则", "取消判断", "正在取消", "AI 暂不可用", "查看原因"};
+    float width = 0;
+    for(size_t i = 0; i < sizeof(labels)/sizeof(labels[0]); ++i)
+        width = ui_max_float(width, ui_required_button_width(fonts->body, app_tr(labels[i]), 0, 24, 0));
+    return width;
+}
+
+static float app_inspector_width(int window_width, const ui_fonts *fonts)
+{
+    float buttons = app_ai_main_button_width(fonts)
+        + ui_required_button_width(fonts->body, app_tr("撤销 AI 修改"), 0, 24, 0);
+    return ui_max_float(window_width >= 1120 ? 288.0f : 280.0f, buttons+56);
+}
+
 static void render_plan_panel(
     struct nk_context *context, struct nk_command_buffer *canvas,
     app_state *app, const ui_fonts *fonts, struct nk_rect bounds
@@ -3523,7 +3539,7 @@ static void render_plan_panel(
     const xls_merged_sheet *sheet = app->selected_sheet < app->merged_sheet_count
         ? &app->merged_sheets[app->selected_sheet] : NULL;
     const app_ai_control control = app_ai_panel_control(app);
-    const char *action = "用 AI 调整规则";
+    const char *action = "AI 调整规则";
     const char *status = "决定各单元格是求和、取平均，还是按标签处理。";
     char progress[256];
     int enabled = 1;
@@ -3589,28 +3605,31 @@ static void render_plan_panel(
     ui_draw_wrapped_text(canvas, nk_rect(card.x+12, card.y+39, card.w-24, 60), app_tr(status), fonts->body,
         status_color, 20);
 
-    struct nk_rect main = nk_rect(card.x+12, card.y+105, card.w-24, 36);
-    if(!enabled)ui_draw_disabled_button(canvas, main, app_tr(action), fonts->body);
-    else if(ui_draw_button(context, canvas, main, app_tr(action), fonts->body, UI_ICON_NONE, primary)) {
+    float main_width = app_ai_main_button_width(fonts);
+    float undo_width = ui_required_button_width(fonts->body, app_tr("撤销 AI 修改"), 0, 24, 0);
+    main_width += (card.w-32-main_width-undo_width)*.5f;
+    struct nk_rect main_button = nk_rect(card.x+12, card.y+101, main_width, 36);
+    if(!enabled)ui_draw_disabled_button(canvas, main_button, app_tr(action), fonts->body);
+    else if(ui_draw_button(context, canvas, main_button, app_tr(action), fonts->body, UI_ICON_NONE, primary)) {
         if(control == AI_CONTROL_STRUCTURE)app_validation_show(app);
         else if(control == AI_CONTROL_CANCEL)app_ai_invalidate(app, 0);
         else app_ai_identify_current(app);
     }
-    struct nk_rect undo = nk_rect(card.x+12, card.y+147, card.w-24, 30);
+    struct nk_rect undo = nk_rect(main_button.x+main_button.w+8, card.y+101, card.w-32-main_width, 36);
     if(!app_ai_can_undo(app))ui_draw_disabled_button(canvas, undo, app_tr("撤销 AI 修改"), fonts->body);
     else if(ui_draw_button(context, canvas, undo, app_tr("撤销 AI 修改"), fonts->body, UI_ICON_NONE, 0))app_ai_undo_current(app);
 
     char coverage[80];
     (void)snprintf(coverage, sizeof(coverage), app_tr("来源 %zu / %zu 份"), sheet ? sheet->source_file_count : 0, app->workbook_count);
-    ui_draw_text_elided(canvas, nk_rect(card.x+12, card.y+180, 120, 24), coverage, fonts->body, UI_MUTED, NK_TEXT_LEFT);
+    ui_draw_text_elided(canvas, nk_rect(card.x+12, card.y+140, 120, 24), coverage, fonts->body, UI_MUTED, NK_TEXT_LEFT);
     if(app->validation.issue_count && control != AI_CONTROL_STRUCTURE) {
-        struct nk_rect issues = nk_rect(card.x+card.w-108, card.y+180, 96, 24);
+        struct nk_rect issues = nk_rect(card.x+card.w-108, card.y+140, 96, 24);
         if(ui_hovered(context, issues))nk_fill_rect(canvas, issues, 6, UI_BG2);
         ui_draw_text_elided(canvas, issues, app_tr("查看异常 >"), fonts->body, UI_WARNING, NK_TEXT_RIGHT);
         if(ui_clicked(context, issues))app_validation_show(app);
     }
     if(pending) {
-        struct nk_rect next = nk_rect(card.x+12, card.y+208, card.w-24, 24);
+        struct nk_rect next = nk_rect(card.x+12, card.y+168, card.w-24, 24);
         if(ui_hovered(context, next))nk_fill_rect(canvas, next, 6, UI_BG2);
         ui_draw_text_elided(canvas, next, app_tr("下一处待确认 >"), fonts->body, UI_WARNING, NK_TEXT_LEFT);
         if(ui_clicked(context, next))app_ai_next_pending_current(app);
@@ -5687,7 +5706,7 @@ static void render_workspace(
                 status_y
             );
         } else if (app->merged_sheet_count > 0) {
-            const float inspector_width = width >= 1120 ? 288.0f : 280.0f;
+            const float inspector_width = app_inspector_width(width, fonts);
             const float table_width = (float)width - inspector_width;
             render_sheet_strip(context, canvas, app, fonts, (float)width);
             render_grid(
@@ -6558,9 +6577,7 @@ int main(int argc, char **argv)
                 window, &screenshot_width, &screenshot_height
             );
             (void)screenshot_height;
-            inspector_width = screenshot_width >= 1120
-                ? 288.0f
-                : 280.0f;
+            inspector_width = app_inspector_width(screenshot_width, &fonts);
             target_x = (int)((float)screenshot_width
                 - inspector_width + 28.0f);
             target_y = (int)(source_viewport_y + 12.0f);
@@ -6774,9 +6791,7 @@ int main(int argc, char **argv)
                     window, &event_width, &event_height
                 );
                 (void)SDL_GetMouseState(&mouse_x, &mouse_y);
-                inspector_width = event_width >= 1120
-                    ? 288.0f
-                    : 280.0f;
+                inspector_width = app_inspector_width(event_width, &fonts);
                 pointer_in_inspector =
                     (float)mouse_x
                         >= (float)event_width - inspector_width

@@ -128,7 +128,7 @@ jobs:
         run: |
           & "${{ steps.tools.outputs.root }}\vcpkg.exe" install `
             sdl2:x64-windows-static `
-            curl[schannel]:x64-windows-static `
+            curl[ssl]:x64-windows-static `
             expat:x64-windows-static `
             zlib:x64-windows-static
           if ($LASTEXITCODE -ne 0) {

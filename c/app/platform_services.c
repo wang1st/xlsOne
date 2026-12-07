@@ -1,10 +1,10 @@
-#include "../src/internal.h"
 #if !defined(_WIN32)
 #define _POSIX_C_SOURCE 200809L
 #define _XOPEN_SOURCE 700
 #elif !defined(COBJMACROS)
 #define COBJMACROS
 #endif
+#include "../src/internal.h"
 
 #include "platform_dialog.h"
 #include "i18n.h"
