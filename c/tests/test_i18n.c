@@ -53,6 +53,8 @@ static void test_catalog(void)
         "複数の Excel ブックをドラッグするか、開いてください。"
     ) == 0);
     xls_i18n_set_language(XLS_UI_LANGUAGE_ENGLISH);
+    CHECK(strcmp(xls_i18n_translate("平均"), "Average") == 0);
+    CHECK(strcmp(xls_i18n_translate("待确认"), "Needs review") == 0);
     CHECK(strcmp(xls_i18n_translate("文件"), "File") == 0);
     CHECK(strcmp(
         xls_i18n_translate("文件格式不受支持"),

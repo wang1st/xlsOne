@@ -17,6 +17,12 @@ LOCALES = {
 
 OVERRIDES: dict[str, dict[str, str]] = {
     "en": {
+        "平均": "Average",
+        "待确认": "Needs review",
+        "已手动确认": "Manually confirmed",
+        "待确认：%s": "Review: %s",
+        "平均 · 有效数值 %zu / 来源 %zu（空白不计）": "Average · %zu numeric / %zu sources (blanks excluded)",
+        "%zu 份工作簿 · %zu 张汇总表": "%zu workbooks · %zu summary sheets",
         "无法打开官方网站。": "Could not open the official website.",
         "本表汇总规则": "Sheet aggregation rules",
         "调整规则": "Adjust rules",
@@ -170,6 +176,12 @@ OVERRIDES: dict[str, dict[str, str]] = {
         "仅支持 .xlsx 和 .xls 工作簿。": "Only .xlsx and .xls workbooks are supported.",
     },
     "zh_hant": {
+        "平均": "平均",
+        "待确认": "待確認",
+        "已手动确认": "已手動確認",
+        "待确认：%s": "待確認：%s",
+        "平均 · 有效数值 %zu / 来源 %zu（空白不计）": "平均 · 有效數值 %zu / 來源 %zu（空白不計）",
+        "%zu 份工作簿 · %zu 张汇总表": "%zu 份活頁簿 · %zu 張彙總表",
         "无法打开官方网站。": "無法開啟官方網站。",
         "本表汇总规则": "本表彙總規則",
         "调整规则": "調整規則",
@@ -323,6 +335,12 @@ OVERRIDES: dict[str, dict[str, str]] = {
         "仅支持 .xlsx 和 .xls 工作簿。": "僅支援 .xlsx 與 .xls 活頁簿。",
     },
     "ja": {
+        "平均": "平均",
+        "待确认": "要確認",
+        "已手动确认": "手動確認済み",
+        "待确认：%s": "要確認：%s",
+        "平均 · 有效数值 %zu / 来源 %zu（空白不计）": "平均 · 数値 %zu / 元データ %zu（空欄を除く）",
+        "%zu 份工作簿 · %zu 张汇总表": "%zu ブック · %zu 集計シート",
         "无法打开官方网站。": "公式サイトを開けませんでした。",
         "本表汇总规则": "シートの集計ルール",
         "调整规则": "ルールを調整",

@@ -76,3 +76,5 @@ Final 2026-12-02 verification: warnings-as-errors build succeeded; all 16 CTest 
 最终用户修订：按钮内不显示 AI，统一为「调整规则 / 撤销修改」，卡片标题旁独立 AI 标记。繁体「調整規則 / 復原變更」，英文「Adjust rules / Undo changes」，日文「ルールを調整 / 変更を取り消す」。并排等高，按字体测量按钮及标题空间。22 组 CTest 再次全通过（9.21 秒），最终四语截图 /tmp/xlsone-card-final-ui/。
 
 最终说明按用户要求改为「由大语言模型决定各单元格是求和、取平均，还是按标签处理。」，三种译文同步。补齐 Windows SDL 入口宏隔离及 Debian 10 / Python 3.7 XML 命名空间兼容。
+
+英文截图审阅补充：补齐 Average、Needs review、平均分母说明和批次数量的翻译，现有自动判断原因改为先查翻译目录。新增英文 Average 断言。Windows 测试入口使用宽字符参数转 UTF-8，保留中文路径回归。22 组本机测试全通过（9.93 秒）；四语截图 /tmp/xlsone-card-average-fixed/。

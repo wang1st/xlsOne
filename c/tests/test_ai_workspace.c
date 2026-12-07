@@ -503,7 +503,7 @@ static int key_clipboard_smoke(void)
     puts("Key editor: clipboard paste, manual input, replace and reveal passed"); return 0;
 }
 
-int main(int argc, char**argv)
+static int workspace_test_main(int argc, char**argv)
 {
     if (argc == 5 && !strcmp(argv[1], "--batch-evidence")) {
         CHECK(SDL_Init(SDL_INIT_TIMER | SDL_INIT_EVENTS) == 0);
@@ -796,3 +796,24 @@ int main(int argc, char**argv)
     puts("AI desktop state contracts passed");
     return 0;
 }
+
+#if defined(_WIN32)
+#include <windows.h>
+int wmain(int argc, wchar_t **wide_argv)
+{
+    char **argv = calloc((size_t)argc+1, sizeof(*argv));
+    CHECK(argv);
+    for(int i = 0; i < argc; ++i) {
+        int size = WideCharToMultiByte(CP_UTF8, 0, wide_argv[i], -1, NULL, 0, NULL, NULL);
+        CHECK(size > 0);
+        argv[i] = malloc((size_t)size); CHECK(argv[i]);
+        CHECK(WideCharToMultiByte(CP_UTF8, 0, wide_argv[i], -1, argv[i], size, NULL, NULL) == size);
+    }
+    int result = workspace_test_main(argc, argv);
+    for(int i = 0; i < argc; ++i)free(argv[i]);
+    free(argv);
+    return result;
+}
+#else
+int main(int argc, char **argv) { return workspace_test_main(argc, argv); }
+#endif

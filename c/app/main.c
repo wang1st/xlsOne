@@ -2892,7 +2892,7 @@ static void render_sheet_strip(
         UI_BORDER
     );
     char summary[128];
-    (void)snprintf(summary, sizeof(summary), "%zu 份工作簿 · %zu 张汇总表",
+    (void)snprintf(summary, sizeof(summary), app_tr("%zu 份工作簿 · %zu 张汇总表"),
         app->workbook_count, app->validation.common_sheet_count);
     ui_draw_text_elided(canvas, nk_rect(12, UI_TOOLBAR_BOTTOM + 3, width - 150, 23), summary, fonts->body, UI_MUTED, NK_TEXT_LEFT);
     if (app->merged_sheet_count == 0u || viewport.w <= 0.0f) {
@@ -3722,7 +3722,7 @@ static void render_inspector(
         }
         ui_column_letters(app->selected_column, letters, sizeof(letters));
         (void)snprintf(reference, sizeof(reference), "%s%zu", letters, app->selected_row + 1);
-        kind_text = cell->requires_review ? "待确认" : ui_kind_text(cell->kind);
+        kind_text = cell->requires_review ? app_tr("待确认") : ui_kind_text(cell->kind);
         badge_width = ui_text_width(fonts->body, kind_text) + 18.0f;
         detail = nk_rect(
             bounds.x + margin,
@@ -3769,9 +3769,9 @@ static void render_inspector(
         const char *sum_issue = xls_field_operation_issue(cell->field_flags, &evidence, XLS_CELL_SUM, 0);
         const char *mean_issue = xls_field_operation_issue(cell->field_flags, &evidence, XLS_CELL_AVERAGE, 0);
         char aggregation_detail[256];
-        if (cell->requires_review) (void)snprintf(aggregation_detail, sizeof(aggregation_detail), "待确认：%s", cell->decision.reason);
-        else if (cell->kind == XLS_CELL_AVERAGE) (void)snprintf(aggregation_detail, sizeof(aggregation_detail), "平均 · 有效数值 %zu / 来源 %zu（空白不计）", cell->valid_numeric_count, cell->source_count);
-        else (void)snprintf(aggregation_detail, sizeof(aggregation_detail), "%s", cell->is_manual ? "已手动确认" : cell->decision.reason);
+        if (cell->requires_review) (void)snprintf(aggregation_detail, sizeof(aggregation_detail), app_tr("待确认：%s"), app_tr(cell->decision.reason));
+        else if (cell->kind == XLS_CELL_AVERAGE) (void)snprintf(aggregation_detail, sizeof(aggregation_detail), app_tr("平均 · 有效数值 %zu / 来源 %zu（空白不计）"), cell->valid_numeric_count, cell->source_count);
+        else (void)snprintf(aggregation_detail, sizeof(aggregation_detail), "%s", app_tr(cell->is_manual ? "已手动确认" : cell->decision.reason));
         ui_draw_text_elided(
             canvas,
             nk_rect(detail.x + 12.0f, detail.y + 70.0f, detail.w - 24.0f, 20.0f),
