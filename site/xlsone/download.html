@@ -65,7 +65,7 @@
         <div class="container animate-in">
             <h1 class="section-title" style="margin-bottom:12px">下载表表归一</h1>
             <p style="text-align:center;color:var(--color-ink-secondary);font-size:1.05rem;margin-bottom:36px">
-                当前最新版本 <span class="tag" id="ver" style="vertical-align:middle">-</span>
+                当前最新版本 <span class="tag" id="ver" style="vertical-align:middle">v1.2.0</span>
             </p>
 
             <div class="callout"><strong>1.2.0 新功能</strong>本表 AI 调整规则、求和与算术平均、待确认定位、撤销修改、汇总方案复用及来源结构检查。支持简体中文、繁体中文、日文和英文。<p>AI 需自行配置服务或本地模型，并确认模板字段摘要的发送范围；原始文件及来源值保留在本机。<a href="/guides/ai-summary-rules/">查看新功能使用指南</a>。</p></div>
@@ -85,7 +85,7 @@
                         <div class="meta">ARM64 / AMD64 · Ubuntu 20.04+ / Debian 11+ / UOS / 麒麟</div>
                     </div>
                     <div class="actions">
-                        <a id="dl-linux-arm64" href="#" class="btn btn-outline" data-goatcounter-click="download_linux_arm64">
+                        <a id="dl-linux-arm64" href="https://z-pulse.cn/downloads/xlsOne-1.2.0-linux-arm64.deb" class="btn btn-outline" data-goatcounter-click="download_linux_arm64">
                             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                 <polyline points="7 10 12 15 17 10"></polyline>
@@ -93,7 +93,7 @@
                             </svg>
                             <span>ARM64 DEB</span>
                         </a>
-                        <a id="dl-linux-amd64" href="#" class="btn btn-outline" data-goatcounter-click="download_linux_amd64">
+                        <a id="dl-linux-amd64" href="https://z-pulse.cn/downloads/xlsOne-1.2.0-linux-amd64.deb" class="btn btn-outline" data-goatcounter-click="download_linux_amd64">
                             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                 <polyline points="7 10 12 15 17 10"></polyline>
@@ -109,7 +109,7 @@
                         <div class="meta">Windows 10 / 11 · 64 位</div>
                     </div>
                     <div class="actions">
-                        <a id="dl-windows-msi" href="#" class="btn btn-outline" data-goatcounter-click="download_windows_msi">
+                        <a id="dl-windows-msi" href="https://z-pulse.cn/downloads/xlsone-1.2.0-windows-amd64.msi" class="btn btn-outline" data-goatcounter-click="download_windows_msi">
                             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                 <polyline points="7 10 12 15 17 10"></polyline>
@@ -117,7 +117,7 @@
                             </svg>
                             <span>MSI 安装包</span>
                         </a>
-                        <a id="dl-windows" href="#" class="btn btn-outline" data-goatcounter-click="download_windows_zip">
+                        <a id="dl-windows" href="https://z-pulse.cn/downloads/xlsone-1.2.0-windows-amd64.zip" class="btn btn-outline" data-goatcounter-click="download_windows_zip">
                             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                 <polyline points="7 10 12 15 17 10"></polyline>
@@ -133,7 +133,7 @@
                         <div class="meta">Apple Silicon &amp; Intel · macOS 12+</div>
                     </div>
                     <div class="actions">
-                        <a id="dl-macos" href="#" class="btn btn-outline" data-goatcounter-click="download_macos">
+                        <a id="dl-macos" href="https://z-pulse.cn/downloads/xlsOne-1.2.0-macos-universal.dmg" class="btn btn-outline" data-goatcounter-click="download_macos">
                             <svg class="btn-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                                 <polyline points="7 10 12 15 17 10"></polyline>
@@ -165,23 +165,31 @@
 </footer>
 
 <script>
-fetch('/api/version?v=1.0.6-1')
-    .then(r => r.json())
+const downloadButtons = {
+    linux_arm64: 'dl-linux-arm64',
+    linux_amd64: 'dl-linux-amd64',
+    windows_amd64: 'dl-windows-msi',
+    windows_amd64_zip: 'dl-windows',
+    macos: 'dl-macos'
+};
+fetch('/api/version', { cache: 'no-store' })
+    .then(response => {
+        if (!response.ok) throw new Error('Version request failed');
+        return response.json();
+    })
     .then(data => {
+        const links = Object.entries(downloadButtons).map(([platform, id]) => {
+            const url = new URL(data.downloads?.[platform], 'https://z-pulse.cn');
+            if (url.origin !== 'https://z-pulse.cn' || !url.pathname.startsWith('/downloads/')) {
+                throw new Error('Download must be hosted on z-pulse.cn');
+            }
+            return [id, url.href];
+        });
+        for (const [id, url] of links) document.getElementById(id).href = url;
         document.getElementById('ver').textContent = 'v' + data.latest_version;
-        if (data.downloads.linux_arm64)
-            document.getElementById('dl-linux-arm64').href = data.downloads.linux_arm64;
-        if (data.downloads.linux_amd64)
-            document.getElementById('dl-linux-amd64').href = data.downloads.linux_amd64;
-        if (data.downloads.windows_amd64_zip)
-            document.getElementById('dl-windows').href = data.downloads.windows_amd64_zip;
-        if (data.downloads.windows_amd64)
-            document.getElementById('dl-windows-msi').href = data.downloads.windows_amd64;
-        if (data.downloads.macos)
-            document.getElementById('dl-macos').href = data.downloads.macos;
     })
     .catch(() => {
-        document.getElementById('ver').textContent = '加载失败';
+        // Keep the published version and working on-site links if metadata is unavailable.
     });
 </script>
 
