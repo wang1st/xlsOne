@@ -102,16 +102,16 @@ static void test_sheet_rules_card(void)
         xls_ui_language language;
         const char *title, *action, *undo;
     } cases[] = {
-        {XLS_UI_LANGUAGE_ZH_HANS, "本表汇总规则", "AI 调整规则", "撤销 AI 修改"},
-        {XLS_UI_LANGUAGE_ZH_HANT, "本表彙總規則", "AI 調整規則", "復原 AI 變更"},
-        {XLS_UI_LANGUAGE_JAPANESE, "シートの集計ルール", "AIで調整", "AI変更を取り消す"},
-        {XLS_UI_LANGUAGE_ENGLISH, "Sheet aggregation rules", "Adjust with AI", "Undo AI changes"}
+        {XLS_UI_LANGUAGE_ZH_HANS, "本表汇总规则", "调整规则", "撤销修改"},
+        {XLS_UI_LANGUAGE_ZH_HANT, "本表彙總規則", "調整規則", "復原變更"},
+        {XLS_UI_LANGUAGE_JAPANESE, "シートの集計ルール", "ルールを調整", "変更を取り消す"},
+        {XLS_UI_LANGUAGE_ENGLISH, "Sheet aggregation rules", "Adjust rules", "Undo changes"}
     };
     for(size_t i = 0; i < sizeof(cases)/sizeof(cases[0]); ++i) {
         xls_i18n_set_language(cases[i].language);
         CHECK(!strcmp(xls_i18n_translate("本表汇总规则"), cases[i].title));
-        CHECK(!strcmp(xls_i18n_translate("AI 调整规则"), cases[i].action));
-        CHECK(!strcmp(xls_i18n_translate("撤销 AI 修改"), cases[i].undo));
+        CHECK(!strcmp(xls_i18n_translate("调整规则"), cases[i].action));
+        CHECK(!strcmp(xls_i18n_translate("撤销修改"), cases[i].undo));
         if(cases[i].language != XLS_UI_LANGUAGE_ZH_HANS) {
             const char *states[] = {"决定各单元格是求和、取平均，还是按标签处理。",
                 "已修改 %zu 处，%zu 处待确认", "下一处待确认 >", "取消判断",

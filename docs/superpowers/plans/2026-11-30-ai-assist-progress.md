@@ -72,3 +72,5 @@ Final 2026-12-02 verification: warnings-as-errors build succeeded; all 16 CTest 
 严格构建及全部 22 组 CTest 通过（/tmp/xlsone-card-final-ctest.log，8.37 秒），四语实际工作区截图位于 /tmp/xlsone-card-review/；11 组发布工具测试、15 组英文站测试、纯 C 依赖检查通过。测试隔离原生另存对话框，未使用真实模型。用户已授权提交 GitHub、构建及中英文网站发布，发布进展以本次后续记录为准。
 
 用户后续审阅要求两个按钮并排，允许缩短文案。最终采用「AI 调整规则 / 撤销 AI 修改」、繁体「AI 調整規則 / 復原 AI 變更」、英文「Adjust with AI / Undo AI changes」、日文「AIで調整 / AI変更を取り消す」。两按钮等高，右栏按当前字体的实际文字宽度预留空间；绘制、滚轮命中及来源点击验证共用宽度。全部 22 组测试再次通过（9.50 秒）。CI 同时修正 vcpkg curl 使用 ssl 特性、POSIX 宏在头文件前声明及 GCC 局部变量命名。
+
+最终用户修订：按钮内不显示 AI，统一为「调整规则 / 撤销修改」，卡片标题旁独立 AI 标记。繁体「調整規則 / 復原變更」，英文「Adjust rules / Undo changes」，日文「ルールを調整 / 変更を取り消す」。并排等高，按字体测量按钮及标题空间。22 组 CTest 再次全通过（9.21 秒），最终四语截图 /tmp/xlsone-card-final-ui/。

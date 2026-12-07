@@ -19,8 +19,8 @@ OVERRIDES: dict[str, dict[str, str]] = {
     "en": {
         "无法打开官方网站。": "Could not open the official website.",
         "本表汇总规则": "Sheet aggregation rules",
-        "AI 调整规则": "Adjust with AI",
-        "撤销 AI 修改": "Undo AI changes",
+        "调整规则": "Adjust rules",
+        "撤销修改": "Undo changes",
         "决定各单元格是求和、取平均，还是按标签处理。": "Choose whether cells are summed, averaged, or treated as labels.",
         "已修改 %zu 处，%zu 处待确认": "Changed: %zu; to review: %zu",
         "下一处待确认 >": "Next cell to review >",
@@ -172,8 +172,8 @@ OVERRIDES: dict[str, dict[str, str]] = {
     "zh_hant": {
         "无法打开官方网站。": "無法開啟官方網站。",
         "本表汇总规则": "本表彙總規則",
-        "AI 调整规则": "AI 調整規則",
-        "撤销 AI 修改": "復原 AI 變更",
+        "调整规则": "調整規則",
+        "撤销修改": "復原變更",
         "决定各单元格是求和、取平均，还是按标签处理。": "決定各儲存格是加總、取平均，還是按標籤處理。",
         "已修改 %zu 处，%zu 处待确认": "已變更 %zu 處，%zu 處待確認",
         "下一处待确认 >": "下一處待確認 >",
@@ -325,8 +325,8 @@ OVERRIDES: dict[str, dict[str, str]] = {
     "ja": {
         "无法打开官方网站。": "公式サイトを開けませんでした。",
         "本表汇总规则": "シートの集計ルール",
-        "AI 调整规则": "AIで調整",
-        "撤销 AI 修改": "AI変更を取り消す",
+        "调整规则": "ルールを調整",
+        "撤销修改": "変更を取り消す",
         "决定各单元格是求和、取平均，还是按标签处理。": "各セルを合計・平均・ラベルのどれとして扱うかを決めます。",
         "已修改 %zu 处，%zu 处待确认": "%zu か所を変更、%zu か所は要確認",
         "下一处待确认 >": "次の要確認セル >",

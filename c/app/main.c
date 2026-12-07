@@ -3516,7 +3516,7 @@ static app_ai_control app_ai_panel_control(const app_state *app)
 
 static float app_ai_main_button_width(const ui_fonts *fonts)
 {
-    const char *labels[] = {"AI 调整规则", "取消判断", "正在取消", "AI 暂不可用", "查看原因"};
+    const char *labels[] = {"调整规则", "取消判断", "正在取消", "AI 暂不可用", "查看原因"};
     float width = 0;
     for(size_t i = 0; i < sizeof(labels)/sizeof(labels[0]); ++i)
         width = ui_max_float(width, ui_required_button_width(fonts->body, app_tr(labels[i]), 0, 24, 0));
@@ -3526,8 +3526,10 @@ static float app_ai_main_button_width(const ui_fonts *fonts)
 static float app_inspector_width(int window_width, const ui_fonts *fonts)
 {
     float buttons = app_ai_main_button_width(fonts)
-        + ui_required_button_width(fonts->body, app_tr("撤销 AI 修改"), 0, 24, 0);
-    return ui_max_float(window_width >= 1120 ? 288.0f : 280.0f, buttons+56);
+        + ui_required_button_width(fonts->body, app_tr("撤销修改"), 0, 24, 0);
+    float heading = ui_text_width(fonts->body, app_tr("本表汇总规则"))
+        + ui_text_width(fonts->body, "AI") + 28;
+    return ui_max_float(window_width >= 1120 ? 288.0f : 280.0f, ui_max_float(buttons+56, heading+48));
 }
 
 static void render_plan_panel(
@@ -3539,7 +3541,7 @@ static void render_plan_panel(
     const xls_merged_sheet *sheet = app->selected_sheet < app->merged_sheet_count
         ? &app->merged_sheets[app->selected_sheet] : NULL;
     const app_ai_control control = app_ai_panel_control(app);
-    const char *action = "AI 调整规则";
+    const char *action = "调整规则";
     const char *status = "决定各单元格是求和、取平均，还是按标签处理。";
     char progress[256];
     int enabled = 1;
@@ -3601,12 +3603,16 @@ static void render_plan_panel(
 
     nk_fill_rect(canvas, card, 10, UI_BG1);
     nk_stroke_rect(canvas, card, 10, 1, UI_BORDER_SOFT);
-    ui_draw_text(canvas, nk_rect(card.x+12, card.y+9, card.w-24, 24), app_tr("本表汇总规则"), fonts->body, UI_TEXT, NK_TEXT_LEFT);
+    float badge_width = ui_text_width(fonts->body, "AI")+16;
+    struct nk_rect ai_badge = nk_rect(card.x+card.w-12-badge_width, card.y+11, badge_width, 20);
+    nk_fill_rect(canvas, ai_badge, 5, UI_BG2);
+    ui_draw_text(canvas, ai_badge, "AI", fonts->body, UI_MUTED, NK_TEXT_CENTERED);
+    ui_draw_text(canvas, nk_rect(card.x+12, card.y+9, card.w-36-badge_width, 24), app_tr("本表汇总规则"), fonts->body, UI_TEXT, NK_TEXT_LEFT);
     ui_draw_wrapped_text(canvas, nk_rect(card.x+12, card.y+39, card.w-24, 60), app_tr(status), fonts->body,
         status_color, 20);
 
     float main_width = app_ai_main_button_width(fonts);
-    float undo_width = ui_required_button_width(fonts->body, app_tr("撤销 AI 修改"), 0, 24, 0);
+    float undo_width = ui_required_button_width(fonts->body, app_tr("撤销修改"), 0, 24, 0);
     main_width += (card.w-32-main_width-undo_width)*.5f;
     struct nk_rect main_button = nk_rect(card.x+12, card.y+101, main_width, 36);
     if(!enabled)ui_draw_disabled_button(canvas, main_button, app_tr(action), fonts->body);
@@ -3616,8 +3622,8 @@ static void render_plan_panel(
         else app_ai_identify_current(app);
     }
     struct nk_rect undo = nk_rect(main_button.x+main_button.w+8, card.y+101, card.w-32-main_width, 36);
-    if(!app_ai_can_undo(app))ui_draw_disabled_button(canvas, undo, app_tr("撤销 AI 修改"), fonts->body);
-    else if(ui_draw_button(context, canvas, undo, app_tr("撤销 AI 修改"), fonts->body, UI_ICON_NONE, 0))app_ai_undo_current(app);
+    if(!app_ai_can_undo(app))ui_draw_disabled_button(canvas, undo, app_tr("撤销修改"), fonts->body);
+    else if(ui_draw_button(context, canvas, undo, app_tr("撤销修改"), fonts->body, UI_ICON_NONE, 0))app_ai_undo_current(app);
 
     char coverage[80];
     (void)snprintf(coverage, sizeof(coverage), app_tr("来源 %zu / %zu 份"), sheet ? sheet->source_file_count : 0, app->workbook_count);
